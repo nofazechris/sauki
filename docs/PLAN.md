@@ -44,7 +44,7 @@ src/
 drizzle/                      Generated SQL migrations (committed)
 scripts/                      setup-dev-secrets, migrate, verify-testnet
 tests/                        Vitest suites (unit + DB-in-process + opt-in live Testnet)
-docs/                         PLAN.md (this file), ARCHITECTURE.md
+docs/                         PLAN.md (this file), MARKET.md, DEMO.md, CLOSED-BETA.md, GOOGLE-KMS.md
 ```
 
 ## 3. Architecture
@@ -105,7 +105,8 @@ Enums: `account_status` (pending_wallet, active, locked, suspended), `provisioni
 | 2 Registration & auth | Phone normalisation (Nigeria only since 2026-12-16; UK/US and other African markets dropped for launch), registration, Argon2id PINs, attempt limits/lockout, sessions | Two users can register; wrong PINs lock the account | **Done** (2026-12-16) |
 | 3 USSD | Engine + menus from PRD §6–§12, provider adapter, browser simulator | Full menu tree works in the simulator against the real backend | **Done** (2026-12-16) |
 | 4 Payments | Balances, trustlines, phone + external sends, idempotency, confirmation, deposit monitor | Demo story (PRD §21) works on Testnet with verifiable hashes | **Done** (2026-12-16) |
-| 5 Polish | Error copy, security review, tests, UI polish, README, demo script | Another developer can clone, configure and run the demo | Not started |
+| 5 Polish | Error copy, security review, tests, UI polish, README, demo script | Another developer can clone, configure and run the demo | **In progress**: landing page, demo page, README and demo script done |
+| 6 Closed beta | Invite list, send limits, mainnet refusals, Google Cloud KMS signer | Mainnet beta with invited users | **Code done** (2026-12-16); needs Google Cloud, short code, hosting |
 
 ## 6. Technical risks
 

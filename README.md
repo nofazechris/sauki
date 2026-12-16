@@ -1,121 +1,540 @@
 # Sauki
 
-USSD payments on Stellar: hold and send USDC and XLM from any Nigerian phone by dialling a short code.
+**Digital dollars on any phone in Nigeria. No app, no data, no smartphone.**
 
-Send and receive digital dollars (USDC) and XLM on the Stellar network from any mobile phone, using USSD.
-No smartphone, app or mobile data needed. Built for **Stellar Hacks: Full Orbit 2026**.
+Sauki lets anyone with a basic mobile phone hold and send **USDC** and **XLM** on the **Stellar**
+network by dialling a USSD code such as `*384*78#`. Each phone number gets its **own Stellar
+account**. Payments go to another phone number or to any Stellar address. Every payment needs a
+PIN, and Sauki only says "successful" once Stellar has confirmed it.
 
-> **Testnet only.** All assets are Stellar Testnet test tokens with no value. The wallet signer in this
-> repository is a clearly labelled **development signer** and is not production key custody.
+*Sauki* is Hausa for "ease".
 
-**USSD is the interface. Stellar is the settlement network. The backend connects the two.**
-Every registered user gets their own Stellar account; there is no shared wallet.
+Built for **Stellar Hacks: Full Orbit 2026**.
 
-## Status
-
-| Stage | What | State |
-|---|---|---|
-| 1 Foundation | Env validation, Drizzle schema + migrations, Neon client, Stellar gateway, signing abstraction, wallet provisioning | ✅ Done, tested, verified on Testnet |
-| 2 Registration & auth | Phone normalisation (Nigeria only), registration, Argon2id PINs, lockouts, USSD sessions, PIN-gated payment signing | ✅ Done, tested |
-| 3 USSD menus + browser simulator | Full PRD menu tree, provider-independent gateway adapter, browser simulator on the same engine | ✅ Done, tested, run in a browser |
-| 4 Payments + deposit monitoring | XLM/USDC sends to phone numbers and Stellar addresses, idempotency, confirmation before success, USDC trustline repair, deposit detection, pending-payment settlement | ✅ Done, tested, demo story verified on Testnet |
-| 5 Polish, docs, demo | | ⏳ Next |
-
-The full plan, architecture diagram, schema and risks are in [docs/PLAN.md](docs/PLAN.md).
-
-### Real vs mocked today
-
-| Component | State |
+| | |
 |---|---|
-| Wallet provisioning (account + USDC trustline) | **Real** Stellar Testnet transactions |
-| Database | **Real** PostgreSQL schema; Neon in the app, in-process PGlite in tests |
-| Signing | **Development signer** (Testnet-only, AES-256-GCM encrypted keys). Production needs a KMS/HSM signer behind the same `WalletSigner` interface |
-| USSD menus + simulator | **Real**: the simulator calls the same engine and services as the gateway webhook |
-| Balances, wallet address, history | **Real**: balances read live from Horizon; history from the database |
-| Sending money | **Real** Stellar Testnet payments from the sender's own account, signed only after a fresh PIN check. Reported successful only once Horizon confirms the transaction; otherwise "pending" until the background job settles it |
-| Deposits from external wallets | **Real**: read from Horizon's confirmed payments feed every `BACKGROUND_POLL_SECONDS` (default 20) and when history is opened |
-| Markets | **Nigeria only** for launch (+234). Other African markets can be added in `src/server/phone/countries.ts`. Market research: [docs/MARKET.md](docs/MARKET.md) |
-| Test funds button | **Testnet-only demo helper**: a throwaway "external wallet" sends real Testnet XLM, plus Circle test USDC bought on the Testnet DEX, to a registered number. Disabled whenever the simulator is off or the network isn't Testnet |
-| USSD gateway | Reference form-encoded adapter at `POST /api/ussd/form`; no provider contracted. Refuses requests until `USSD_WEBHOOK_SECRET` is set |
+| **Network** | Stellar **Testnet** today, with real on-chain transactions ([verify them below](#verify-it-on-stellar)). **Mainnet closed beta** rails are built ([details](#closed-beta-on-mainnet)) |
+| **Interface** | USSD menus (work on every GSM phone), plus a browser simulator at `/demo` that uses the same backend |
+| **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, Google Cloud KMS signer, 173 automated tests |
 
-## Closed beta on mainnet
+> **Honest status.** Everything in the Testnet demo is real: real Stellar accounts, real signed
+> transactions, real Horizon confirmations. Testnet tokens have no value. The mainnet closed beta
+> is **not live yet**: its code is built and tested, but it still needs a Google Cloud account, a
+> USSD short code from an aggregator and hosting ([what's left](#whats-left-before-real-money)).
 
-Not live yet. The invite list, per-account send limits, mainnet safety checks and a Google
-Cloud KMS signer ([docs/GOOGLE-KMS.md](docs/GOOGLE-KMS.md)) are built and tested; the Google
-Cloud account, a live USSD code and hosting are still needed. See
-[docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
+---
 
-## Requirements
+## Contents
+
+1. [The problem](#the-problem)
+2. [The solution](#the-solution)
+3. [Why Stellar](#why-stellar)
+4. [How it works for a user](#how-it-works-for-a-user)
+5. [Verify it on Stellar](#verify-it-on-stellar)
+6. [Try it yourself](#try-it-yourself)
+7. [Architecture](#architecture)
+8. [How a payment works](#how-a-payment-works)
+9. [Security model](#security-model)
+10. [Closed beta on mainnet](#closed-beta-on-mainnet)
+11. [Market: why Nigeria first](#market-why-nigeria-first)
+12. [Code quality and tests](#code-quality-and-tests)
+13. [What is real and what is not](#what-is-real-and-what-is-not)
+14. [Roadmap](#roadmap)
+15. [Judging criteria map](#judging-criteria-map)
+16. [Project structure](#project-structure)
+17. [Configuration reference](#configuration-reference)
+
+---
+
+## The problem
+
+- **Most Nigerians can't use crypto apps.** About **140 million** people live under mobile
+  broadband coverage but don't use mobile internet, mostly because smartphones and data cost too
+  much (GSMA). Basic phones are the main device for **40% of Nigerian women**.
+- **People want dollars.** Nigeria received about **$92.1 billion** in crypto in one year (July
+  2024 to June 2025), the most in Sub-Saharan Africa. Chainalysis found that stablecoin inflows
+  rise as the naira falls. But stablecoin wallets assume a smartphone and data.
+- **USSD is already how Nigeria pays.** Banks run USSD codes such as `*737#` and `*894#`. The
+  CBN reports **669.55 million** USSD transactions in 2025, up 20.89%. People already know how
+  to use them.
+
+Sources and caveats: [docs/MARKET.md](docs/MARKET.md).
+
+## The solution
+
+Sauki puts a Stellar wallet behind a USSD menu.
+
+- **Dial, choose, confirm with a PIN.** No app, no mobile data, no smartphone. USSD works on
+  every GSM phone, including basic phones on 2G.
+- **A real Stellar account for every number.** Sauki doesn't keep one shared wallet with
+  balances in a database. Each user's money sits in their own account on the Stellar ledger, and
+  balances are read live from the network.
+- **Pay by phone number.** Send USDC or XLM to another Sauki user by typing their number, or to
+  any Stellar address (an exchange, a friend's wallet, a merchant).
+- **Get paid from anywhere.** Anyone can send USDC or XLM to a user's Stellar address. Sauki
+  detects the deposit and shows it in the user's history.
+- **Built for real money.** PIN lockouts, single-use signing approvals, duplicate-payment
+  protection, confirmation before "success", invite-only beta access, send limits, and wallet
+  keys held in Google Cloud KMS for mainnet.
+
+## Why Stellar
+
+| Need | What Stellar gives |
+|---|---|
+| Small payments must be cheap | Each payment costs **0.00001 XLM** in network fees (100 stroops, a tiny fraction of a cent) |
+| USSD sessions last about 3 minutes | Transactions **settle in about 5 seconds**, so the user sees the result in the same session |
+| People want dollars, not volatile coins | **Circle's USDC** is issued natively on Stellar |
+| Each user needs their own wallet | Accounts are cheap to open: Sauki opens each with 3 XLM, which covers the reserves and the USDC trustline |
+| Later: cash in and cash out in naira | Stellar's **anchor** network (SEP-24) is the standard route; see the [roadmap](#roadmap) |
+
+## How it works for a user
+
+### The menu (real screens from the app)
+
+Every screen fits USSD's 182-character limit and uses plain ASCII. A test checks this for every
+screen the test suite produces.
+
+```
+*384*78#
+└─ Welcome to Sauki
+   ├─ 1. Create account ─ confirm number ─ choose PIN ─ repeat PIN ─ wallet created on Stellar
+   ├─ 2. Login ─ PIN
+   │   └─ Welcome back
+   │      ├─ 1. Check balance            (live from Stellar: USDC and XLM)
+   │      ├─ 2. Send money
+   │      │   ├─ 1. To phone number      ─ number ─ "Send to registered user +234 *** *** 9876?"
+   │      │   └─ 2. To Stellar wallet address ─ G… address
+   │      │       └─ asset (USDC / XLM) ─ amount ─ summary with fee ─ PIN ─ result + Ref
+   │      ├─ 3. Receive money            (your address, or your phone number)
+   │      ├─ 4. Transaction history      (sent, received and deposits, with Stellar refs)
+   │      ├─ 5. My wallet address        (the full address, which fits one screen)
+   │      └─ 6. Account settings         (account details, log out)
+   └─ 3. Help
+```
+
+### A payment, screen by screen
+
+```
+Confirm payment            Enter your PIN to confirm:     Payment successful.
+Send 10.00 USDC                                           10.00 USDC to +234 *** *** 9876
+To +234 *** *** 9876                                      Ref: 6fc2c269ba855484886...
+Network fee: 0.00001 XLM                                  (the full 64-character Stellar hash)
+1. Confirm
+2. Cancel
+```
+
+The recipient's number is masked so a stranger can't learn a full number by guessing. "Payment
+successful" only appears after Stellar confirms the transaction. If the network is slow, the
+user sees that the payment is awaiting confirmation, and the background job settles it.
+
+## Verify it on Stellar
+
+These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
+`successful` on Horizon. The first four came from the automated live demo story
+(`npm run test:testnet`), which uses its own test USDC issuer. The last one came from clicking
+through the browser demo.
+
+| What | Transaction |
+|---|---|
+| **Wallet created for a phone number**: one transaction with `create_account` (3 XLM, paid by Sauki's funding account) and `change_trust` for USDC (signed by the **user's own key**) | [`794174aa…5dd5d8`](https://stellar.expert/explorer/testnet/tx/794174aa81f7949d10eede6110a8b30cd2f55ce7585ffc828569790ba59dd5d8) |
+| **Deposit from an outside wallet**: 5 XLM and 50 test USDC sent to the user's address, then detected by the deposit monitor | [`f099f7d8…e07474`](https://stellar.expert/explorer/testnet/tx/f099f7d84fec7f634f6c200036ccb4070a7058d13bcf88fcb07982e2e6e07474) |
+| **Payment by phone number**: 10 USDC from user A's account to user B's account | [`6fc2c269…5d74`](https://stellar.expert/explorer/testnet/tx/6fc2c269ba85548488614d71d7908d1b493efa831657d3fec0f600c20d8d5d74) |
+| **Payment to an outside Stellar address**: 1 XLM | [`3306adde…c23f`](https://stellar.expert/explorer/testnet/tx/3306adde2699b1843d027c331894b7b59b094669f1a8fb59c26ce45eea10c23f) |
+| **Browser demo payment**: 2.5 XLM between two numbers registered in `/demo` | [`f335ce2c…5950`](https://stellar.expert/explorer/testnet/tx/f335ce2c42d9509b960af8c7c8d7e81ae5e69c0118cd5955bd59c32966165950) |
+
+Each payment's source is the **sender's own account** (for example
+`GDABJYZDKYO2MXSHTKAT7V7PY5FSKCV46HMRKK6WASOXD5NN3YCQVMUZ`), not a shared Sauki wallet. To check
+one yourself:
+
+```bash
+curl https://horizon-testnet.stellar.org/transactions/6fc2c269ba85548488614d71d7908d1b493efa831657d3fec0f600c20d8d5d74
+```
+
+Stellar resets Testnet a few times a year. If these links stop working, run
+`npm run test:testnet` to make fresh ones; it prints an explorer link for each step.
+
+## Try it yourself
+
+### Requirements
 
 - Node.js 22.12 or newer, npm
-- A free [Neon](https://neon.tech) PostgreSQL database
+- Nothing else for a local run: the app can use an in-process PostgreSQL (PGlite). A free
+  [Neon](https://neon.tech) database is optional.
 
-## Setup
+### Run locally
 
 ```bash
 npm install
-npm run setup:dev        # creates .env.local, generates the signer key, creates + funds a Testnet platform account
-# paste your Neon connection string into DATABASE_URL in .env.local
-npm run db:migrate       # applies ./drizzle migrations to Neon
-npm run dev              # http://localhost:3000 landing page, /demo the USSD simulator, /api/health status
 ```
 
-No Neon yet? Set `DATABASE_URL=pglite:.pglite` to use an in-process Postgres stored in `./.pglite`
-(migrations run automatically; development only).
+```bash
+npm run setup:dev
+```
 
-`setup:dev` writes secrets to `.env.local` only (git-ignored) and never prints them. All variables are
-documented in [.env.example](.env.example).
+`setup:dev` creates `.env.local`, generates the development signing key, and creates a Testnet
+funding account funded by Friendbot. It writes secrets only to `.env.local` (git-ignored) and
+never prints them. Then, in `.env.local`, set:
 
-## Checks
+```
+DATABASE_URL=pglite:.pglite
+```
+
+(or a Neon connection string, followed by `npm run db:migrate`). Then:
+
+```bash
+npm run dev
+```
+
+- http://localhost:3000: the landing page
+- http://localhost:3000/demo: the USSD phone simulator
+- http://localhost:3000/api/health: database and Stellar connection status
+
+### The two-minute demo
+
+The full script for recording a video is in [docs/DEMO.md](docs/DEMO.md).
+
+1. Open `/demo`. Click **Amina** (0803 123 4567), press the green key, choose `1`, and set PIN
+   `2580`. A Stellar account is created for her number.
+2. Click **Tunde** (0812 123 9876) and register the same way with PIN `7391`.
+3. Choose Amina and press **Get test funds**. A separate "outside" Testnet wallet sends her real
+   Testnet XLM, plus USDC bought on Stellar's Testnet DEX (Circle's test USDC).
+4. Dial as Amina: `2` login, PIN, `2` Send money, `1` To phone number, `08121239876`, `1` Yes,
+   `1` USDC, `10`, `1` Confirm, PIN. You'll see **Payment successful** with a Stellar reference.
+   Click **View on explorer** to open it on stellar.expert.
+5. Dial as Tunde: `1` Check balance shows 10 USDC. `4` Transaction history shows the payment.
+
+`npm run demo:reset` wipes the local demo database (it refuses to touch a Neon database).
+
+### Checks
 
 ```bash
 npm run typecheck
-npm run lint
-npm test                 # unit + database tests (no network, no Neon needed)
-npm run test:testnet     # opt-in: real Testnet wallets + the full demo story (deposit, phone payment, external payment); prints explorer links
 ```
-
-## Using the simulator
-
-Open http://localhost:3000/demo (or click **Try the demo** on the landing page). Pick a demo person (or type
-any Nigerian number into the phone's screen) and press the green key. Choose `1` to create an account and set a PIN, then
-dial again and choose `2` to log in. Press **Get test funds** to receive Testnet XLM and USDC, then send to a
-second registered number. The simulator stands in for the mobile network, so you choose the phone number; it
-is enabled by default on Testnet only (`SIMULATOR_ENABLED`).
-
-Recording a demo video: follow [docs/DEMO.md](docs/DEMO.md). `npm run demo:reset` wipes the local PGlite
-demo database (it refuses to touch Neon).
-
-## Connecting a USSD gateway
-
-`POST /api/ussd/form` accepts the form-encoded format used by many African aggregators (`sessionId`,
-`phoneNumber`, `text` with inputs joined by `*`) and replies `CON …` / `END …`. Set `USSD_WEBHOOK_SECRET` and
-configure the gateway to send it as the `x-ussd-secret` header (or `?secret=`). Other providers need a small
-adapter in `src/server/ussd/adapters.ts`; menus and services do not change.
-
-## Verifying on Stellar Testnet
-
-Each provisioned wallet is created by one transaction containing `createAccount` (paid by the platform
-funding account) and `changeTrust` for USDC (signed by the user's own key). `npm run test:testnet` prints a
-`stellar.expert` link for each; you can also query Horizon directly:
 
 ```bash
-curl https://horizon-testnet.stellar.org/transactions/<hash>
-curl https://horizon-testnet.stellar.org/accounts/<G...address>
+npm run lint
 ```
 
-## Security model (summary)
+```bash
+npm test
+```
 
-- No plaintext PINs or private keys in the database, logs, browser or API responses. PINs are Argon2id-hashed;
-  3 wrong PINs lock the account for 30 minutes (configurable), and attempts are counted atomically.
-- Payment signatures require a single-use proof that the PIN was verified within the last 2 minutes.
-- User keys are generated inside the signer; the rest of the app only ever sees public keys.
-- Every signature needs a short-lived, single-use authorisation bound to the exact transaction hash, and the
-  signer checks the operations match the purpose (provisioning, trustline, payment).
-- The platform funding account may only create accounts and pay fees; it cannot send payments.
-- The dev signer refuses to start unless `STELLAR_NETWORK=testnet`.
+```bash
+npm run test:testnet
+```
 
-## Development note: ExFAT drives
+`npm test` runs 173 tests with no network and no database server. `npm run test:testnet` is
+opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
 
-On macOS, working from an ExFAT/FAT drive creates `._*` AppleDouble files next to every file. They are
-ignored by git, TypeScript, Vitest and ESLint. If a tool trips on one, run `npm run clean:appledouble`.
+### Connecting a real USSD gateway
+
+`POST /api/ussd/form` accepts the form-encoded format used by African aggregators such as Africa's
+Talking (`sessionId`, `phoneNumber`, `text` with inputs joined by `*`) and answers `CON …` (more
+to come) or `END …` (session over). It refuses every request until `USSD_WEBHOOK_SECRET` is set;
+the gateway must send it as the `x-ussd-secret` header or `?secret=`. A different provider needs
+only a small adapter in [src/server/ussd/adapters.ts](src/server/ussd/adapters.ts); the menus and
+services stay the same.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Phone[Any GSM phone] -->|USSD| GW[Mobile network +<br/>USSD aggregator]
+  Browser[Browser simulator /demo] -->|HTTP| SimAPI[/api/simulator/]
+  GW -->|webhook + shared secret| UssdAPI[/api/ussd/form/]
+  subgraph server [Sauki server, Next.js]
+    UssdAPI --> Adapter[Provider adapter]
+    Adapter --> Engine[USSD engine<br/>state machine]
+    SimAPI --> Engine
+    Engine --> Services[Services<br/>registration · PIN auth · balances<br/>payments · history · beta access]
+    Services --> Signer[[WalletSigner<br/>Google Cloud KMS or Testnet dev signer]]
+    Services --> Gateway[Stellar gateway]
+    Jobs[Background job every 20 s<br/>deposits · pending payments · old sessions] --> Gateway
+  end
+  Services --> DB[(PostgreSQL<br/>Neon)]
+  Jobs --> DB
+  Signer -->|sign hash| KMS[(Google Cloud KMS<br/>one Ed25519 key per wallet)]
+  Gateway -->|Horizon API| Stellar[(Stellar network)]
+```
+
+Design rules the code enforces:
+
+- **One engine for every channel.** The browser simulator and the real gateway webhook call the
+  same engine and services. Only the HTTP adapter differs.
+- **One Stellar account per user.** The funding account only pays to open accounts and fees. The
+  signing policy stops it from sending payments, so it can never act as a shared wallet.
+- **Balances come from Stellar.** The database stores users, history and sessions, never
+  balances.
+- **USSD state lives in PostgreSQL**, so any server instance can answer the next screen and a
+  restart doesn't lose a session. Sessions expire after 180 seconds.
+- **The signer is an interface.** Payment logic never sees key material. Testnet uses a clearly
+  labelled development signer; mainnet uses Google Cloud KMS. The app refuses to start on mainnet
+  with the development signer.
+- **No extra services.** One Next.js app and one PostgreSQL database. The background job runs
+  inside the same server process.
+
+Key files:
+
+| Area | File |
+|---|---|
+| USSD engine and menus | [src/server/ussd/engine.ts](src/server/ussd/engine.ts), [src/server/ussd/flows/](src/server/ussd/flows/) |
+| Payments | [src/server/payments/payment-service.ts](src/server/payments/payment-service.ts) |
+| Deposit detection | [src/server/deposits/deposit-monitor.ts](src/server/deposits/deposit-monitor.ts) |
+| Wallet creation and trustlines | [src/server/wallets/provisioning.ts](src/server/wallets/provisioning.ts) |
+| Signing approvals and policy | [src/server/signing/authorization.ts](src/server/signing/authorization.ts), [src/server/signing/policy.ts](src/server/signing/policy.ts) |
+| Google Cloud KMS signer | [src/server/signing/gcp-kms.ts](src/server/signing/gcp-kms.ts) |
+| PINs | [src/server/auth/](src/server/auth/) |
+| Stellar access | [src/server/stellar/gateway.ts](src/server/stellar/gateway.ts) |
+| Settings and mainnet checks | [src/server/config/env.ts](src/server/config/env.ts) |
+| Database schema | [src/server/db/schema.ts](src/server/db/schema.ts), [drizzle/](drizzle/) |
+
+## How a payment works
+
+```mermaid
+sequenceDiagram
+  participant U as User (USSD)
+  participant E as USSD engine
+  participant P as PaymentService
+  participant DB as PostgreSQL
+  participant S as Signer (KMS)
+  participant H as Stellar Horizon
+  U->>E: amount, Confirm, PIN
+  E->>E: verify PIN (Argon2id), get a single-use PIN proof
+  E->>P: send(request, idempotency key, PIN proof)
+  P->>DB: reserve the payment row (unique per user + key)
+  P->>DB: check beta limits (the 24-hour total includes this row)
+  P->>H: live checks: balance, reserve, recipient account and trustline
+  P->>P: build transaction (fee cap, 60 s time limit)
+  P->>S: sign with a single-use approval bound to this transaction hash
+  S->>S: check purpose policy and key owner, then sign
+  P->>DB: store the transaction hash
+  P->>H: submit
+  H-->>P: confirmed
+  P->>DB: mark successful
+  P-->>U: "Payment successful. Ref: …"
+```
+
+What happens when things go wrong:
+
+| Situation | Result |
+|---|---|
+| The same confirmation arrives twice (network retry, double press) | The second request returns the first result. A unique database constraint on (user, idempotency key) allows only one payment, even when both arrive at once |
+| Not enough USDC, or not enough XLM for the fee and reserve | Refused before signing, with "No money was moved." |
+| Recipient is a Sauki user without a USDC trustline | Sauki adds it automatically: the funding account pays the fee, the recipient's own key signs |
+| Recipient is an outside wallet without a USDC trustline | Refused with a clear message |
+| Horizon times out or the result is unknown | The payment stays **pending**, never "successful". The background job checks Stellar by hash. If the transaction's time limit has passed and it isn't on the ledger, it's marked failed: "Payment was not confirmed in time and has been cancelled. No money was moved." |
+| Stellar unreachable before submission | "The Stellar network is unavailable. No money was moved. Please try again later." |
+| Above a closed-beta limit | Refused before signing |
+
+## Security model
+
+Rules the code follows, all covered by tests:
+
+- **No plaintext PINs or private keys** in the database, logs, browser, API responses or Git.
+  PINs are hashed with **Argon2id**. A PIN must be 4–6 digits, and easy PINs (`0000`, `1234`,
+  `9876`) are refused.
+- **PIN lockout.** 3 wrong PINs lock the account for 30 minutes (configurable). Failed attempts
+  are counted atomically in the database, so parallel guesses can't get around the limit.
+- **A PIN for every payment.** A correct PIN produces a **single-use proof that expires after 2
+  minutes**. Payment signing uses up that proof. A forged, reused or expired proof, or one
+  belonging to another user, is refused.
+- **Single-use signing approvals.** Every signature needs an approval that lasts 60 seconds, can
+  be used once, and is **bound to the exact transaction hash**. Hand-made approval objects are
+  refused.
+- **An operation policy for each purpose.** Wallet setup approvals may only create an account or
+  add a trustline. Only payment approvals may move money, and they need the PIN proof. The
+  funding account may only create accounts and pay fees.
+- **Key ownership.** The signer checks that the key belongs to the user the approval was issued
+  for.
+- **Keys never leave the signer.** The rest of the app only sees public keys. With the Google
+  Cloud KMS signer, private keys never leave Google, and every signature KMS returns is checked
+  against the user's Stellar address before Sauki uses it.
+- **USSD sessions never store PINs.** While a user chooses a PIN, only its Argon2id hash is kept
+  between screens. Writing anything PIN-like or key-like into a session is rejected.
+- **Gateway authentication.** The USSD webhook refuses all requests until a shared secret is
+  configured, and then requires it.
+- **The browser simulator is a Testnet tool.** It lets you type any phone number, so it is on by
+  default only on Testnet, and the app **refuses to start on mainnet** with it turned on. On a
+  real network the phone number comes from the mobile operator.
+- **Settings are checked at startup.** Error messages name the bad setting but never print its
+  value.
+- **Audit log.** Registrations, logins, failed PINs, lockouts, wallet creation, trustlines,
+  payments and deposits are recorded, with secrets removed.
+
+## Closed beta on mainnet
+
+The next step is a **small invite-only beta on Stellar mainnet** with real USDC, and limits small
+enough that a mistake costs little. The app-side work is done and tested:
+
+| Rail | What it does | Setting |
+|---|---|---|
+| **Invite list** | Only listed numbers can create an account. Others hear "Sauki is in closed beta. This number is not on the invite list yet." before choosing a PIN. Existing accounts are unaffected | `REGISTRATION_ACCESS`, `BETA_INVITED_NUMBERS` |
+| **Send limits** | Per payment and per rolling 24 hours, for each account and asset. Pending payments count, failed ones don't. The check runs after the payment is recorded, so two payments sent at once can't both get under the limit | `LIMIT_USDC_PER_PAYMENT`, `LIMIT_USDC_DAILY`, `LIMIT_XLM_PER_PAYMENT`, `LIMIT_XLM_DAILY` |
+| **Mainnet defaults** | On mainnet, sign-up is invite-only and the limits are 25 per payment and 100 per day for each asset, unless set otherwise | automatic |
+| **Mainnet refusals** | The app won't start on mainnet with the Testnet signer, with the browser simulator on, without a gateway secret, or with the funding account's key in the environment | automatic |
+| **Google Cloud KMS signer** | One Ed25519 key inside Google Cloud KMS for each wallet, and one for the funding account. Private keys never leave Google. All the checks above still run before KMS is asked to sign | `SIGNER_PROVIDER=gcp-kms` ([setup](docs/GOOGLE-KMS.md)) |
+| **Landing page** | On mainnet it says "Closed beta" instead of "Testnet" and hides the demo | automatic |
+
+Why Google Cloud KMS: Stellar uses Ed25519 keys, which Cloud KMS supports. A software key costs
+about $0.06 a month, so 100 beta users cost about $6 a month in keys
+([pricing](https://cloud.google.com/kms/pricing)). That makes it affordable to give **every user
+their own key in KMS** instead of protecting all keys with one master key.
+
+### What's left before real money
+
+1. A Google Cloud account, key ring and service account ([steps](docs/GOOGLE-KMS.md)), then a
+   trial of the KMS signer on Testnet.
+2. A live USSD short code from an aggregator, approved by MTN, Airtel, Glo and 9mobile.
+3. Hosting with HTTPS, and a Neon database.
+4. XLM in the mainnet funding account (3 XLM per new wallet).
+5. Alerts for failed payments and a low funding balance.
+6. A legal check. Nigeria's SEC published draft digital-asset rules in August 2026. A team-only
+   beta is low risk; a public one needs legal advice or a licensed partner.
+
+Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
+
+## Market: why Nigeria first
+
+| Fact | Figure | Source |
+|---|---|---|
+| Active mobile lines | about 200 million (Sept 2026) | NCC |
+| Covered by mobile broadband but not using it | about 140 million people | GSMA |
+| USSD banking transactions | 669.55 million in 2025, +20.89% | CBN 2025 Annual Report, as reported |
+| Crypto received | about $92.1 billion (Jul 2024 – Jun 2025), top in Sub-Saharan Africa | Chainalysis 2025 |
+| Adults financially excluded | 21% | EFInA 2026 |
+
+Links to every source are in [docs/MARKET.md](docs/MARKET.md).
+
+**First users:** traders, transport workers, farmers and small shop owners who already pay with
+bank USSD codes; families receiving money from abroad who want to hold dollars instead of a
+falling naira; and people with feature phones or no data (basic phones are the main device for
+40% of Nigerian women).
+
+**Why Nigeria first:** the habit (USSD payments), the need (dollar savings) and the size
+(Africa's largest crypto market) meet in one country. Ghana, Kenya and South Africa use USSD too;
+adding a country is a small change in [src/server/phone/countries.ts](src/server/phone/countries.ts).
+
+**Known risks:** USSD session fees (₦6.98 per banking session, now charged to airtime), getting a
+short code approved for a crypto service, Nigeria's digital-asset rules, SIM-swap fraud (PINs and
+lockouts help), and cash in / cash out, which is out of scope for this MVP. All are covered with
+sources in [docs/MARKET.md](docs/MARKET.md).
+
+## Code quality and tests
+
+- **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
+- **173 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+  runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
+  trustlines and fees.
+- **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
+  Cloud KMS (`npm run test:kms`).
+
+| Test file | Tests | Covers |
+|---|---|---|
+| [tests/ussd-engine.test.ts](tests/ussd-engine.test.ts) | 28 | Every menu, back and cancel, session expiry, the closed-beta refusal, the 182-character limit on every screen |
+| [tests/pin.test.ts](tests/pin.test.ts) | 25 | PIN rules, Argon2id, lockouts, parallel wrong guesses |
+| [tests/payments.test.ts](tests/payments.test.ts) | 20 | Phone and address payments, duplicates (including parallel ones), balances, trustline repair, network failures, pending → settled, expiry, beta limits, deposits, the full demo story |
+| [tests/signing.test.ts](tests/signing.test.ts) | 18 | Approvals, replay, wrong transaction, forged PIN proofs, purpose policy, key ownership |
+| [tests/env.test.ts](tests/env.test.ts) | 15 | Settings validation, secrets never echoed, every mainnet refusal |
+| [tests/phone.test.ts](tests/phone.test.ts) | 15 | Nigerian number formats; other countries refused |
+| [tests/registration.test.ts](tests/registration.test.ts) | 13 | Registration, duplicates, slow wallet creation, the invite list |
+| [tests/sessions-auth.test.ts](tests/sessions-auth.test.ts) | 13 | Sessions, login, nothing secret stored in a session |
+| [tests/gcp-kms-signer.test.ts](tests/gcp-kms-signer.test.ts) | 9 | The KMS signer with real Ed25519 signatures, bad KMS signatures, funding-account checks |
+| [tests/provisioning.test.ts](tests/provisioning.test.ts) | 8 | Wallet creation in one transaction, retries, audit |
+| [tests/schema.test.ts](tests/schema.test.ts) | 7 | Database constraints |
+| [tests/testnet-faucet.test.ts](tests/testnet-faucet.test.ts) | 2 | The test-funds helper refuses mainnet |
+| [tests/live/](tests/live/) | 3 | Real Testnet wallets and payments; real Google Cloud KMS |
+
+## What is real and what is not
+
+| Part | Status |
+|---|---|
+| Stellar accounts, trustlines, payments, deposits | **Real** Testnet transactions, confirmed on Horizon |
+| Balances and history | **Real**: balances read live from Stellar; history from the database and Stellar's payment feed |
+| USSD menus and engine | **Real**: the same code serves the browser simulator and the gateway webhook |
+| Browser simulator | A **Testnet tool** that stands in for the phone network, so you choose the phone number |
+| "Get test funds" button | A **Testnet-only helper**: a throwaway outside wallet sends Testnet XLM and DEX-bought test USDC. It refuses to run on mainnet |
+| USSD short code | **Not live yet.** The gateway adapter is built, but no aggregator is contracted; `*384*78#` is a placeholder |
+| Signer | Testnet: **development signer** (encrypted keys in the database, clearly labelled, refuses mainnet). Mainnet: **Google Cloud KMS signer**, built and tested against a KMS stand-in that signs with real keys, but not yet run against a real Google account |
+| Mainnet | **Not live.** The closed-beta rails are built; see [what's left](#whats-left-before-real-money) |
+| Cash in / cash out in naira | **Out of scope** for this MVP |
+
+## Roadmap
+
+1. **Closed beta on mainnet** with invited users: Google Cloud KMS, a live short code, hosting.
+2. **Cash in and cash out** through licensed Stellar anchors (SEP-24), so users can turn naira
+   into USDC and back.
+3. **More countries** where USSD is common: Ghana, Kenya, South Africa.
+4. **SMS receipts** for incoming payments.
+
+## Judging criteria map
+
+| Criterion | Where to look |
+|---|---|
+| **Working product** | [Verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
+| **Innovation** | Stellar accounts for people with no smartphone and no data: USSD menus, one Stellar account per phone number, pay by phone number, keys in Google Cloud KMS ([solution](#the-solution), [architecture](#architecture)) |
+| **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
+| **Code quality** | Strict TypeScript, [173 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+
+## Project structure
+
+```
+src/
+  app/                      Next.js pages and HTTP routes
+    page.tsx                Landing page
+    demo/page.tsx           USSD phone simulator (/demo)
+    api/ussd/[provider]/    Gateway webhook (form adapter at /api/ussd/form)
+    api/simulator/          Simulator endpoint (same engine) and Testnet test funds
+    api/health/             Database and Horizon status
+  server/                   All business logic (never sent to the browser)
+    ussd/                   Engine, menus (onboarding, main, send), text limits, adapters
+    payments/               PaymentService, beta limits, outcomes
+    deposits/               Deposit monitor (Horizon payments feed)
+    wallets/                Wallet creation and USDC trustlines
+    signing/                Approvals, policy, dev signer, Google Cloud KMS signer
+    auth/                   PIN rules, Argon2id, lockouts, PIN proofs, sessions
+    users/ beta/ phone/     Registration, invite list, Nigerian number handling
+    balances/ history/      Live balances, transaction history
+    stellar/                Horizon gateway, network and USDC settings
+    config/                 Validated settings and mainnet refusals
+    db/                     Drizzle schema and database client
+    audit/                  Audit log
+    jobs.ts                 Background job (deposits, pending payments, old sessions)
+drizzle/                    SQL migrations
+scripts/                    setup:dev, db:migrate, demo:reset, kms:address
+tests/                      Unit and database tests, plus opt-in live tests
+docs/                       Market research, demo script, closed beta, Google KMS, build plan
+```
+
+Other documents:
+
+- [docs/MARKET.md](docs/MARKET.md): Nigeria market research with sources
+- [docs/DEMO.md](docs/DEMO.md): demo video script
+- [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md): mainnet closed-beta checklist
+- [docs/GOOGLE-KMS.md](docs/GOOGLE-KMS.md): Google Cloud KMS setup
+- [docs/PLAN.md](docs/PLAN.md): the build plan, database design and technical risks
+
+## Configuration reference
+
+Every setting is documented in [.env.example](.env.example). The main ones:
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `DATABASE_URL` | required | Neon `postgres://…`, or `pglite:.pglite` for local development |
+| `STELLAR_NETWORK` | `testnet` | `testnet` or `public` (mainnet) |
+| `SIGNER_PROVIDER` | `dev-testnet` | `dev-testnet` (Testnet only) or `gcp-kms` |
+| `GCP_KMS_KEY_RING`, `GCP_KMS_PLATFORM_KEY_VERSION`, `PLATFORM_PUBLIC_KEY` | none | Google Cloud KMS signer ([setup](docs/GOOGLE-KMS.md)) |
+| `PLATFORM_FUNDING_SECRET` | none | Testnet funding account key (refused on mainnet) |
+| `WALLET_STARTING_BALANCE_XLM` | `3` | XLM each new wallet starts with |
+| `PIN_MAX_ATTEMPTS`, `PIN_LOCKOUT_MINUTES` | `3`, `30` | PIN lockout |
+| `USSD_WEBHOOK_SECRET` | none | Shared secret the gateway must send (required on mainnet) |
+| `SIMULATOR_ENABLED` | on for Testnet only | Browser simulator (refused on mainnet) |
+| `REGISTRATION_ACCESS`, `BETA_INVITED_NUMBERS` | open on Testnet, invite-only on mainnet | Closed-beta invite list |
+| `LIMIT_USDC_PER_PAYMENT`, `LIMIT_USDC_DAILY`, `LIMIT_XLM_PER_PAYMENT`, `LIMIT_XLM_DAILY` | none on Testnet; 25 and 100 on mainnet | Send limits |
+| `BACKGROUND_POLL_SECONDS` | `20` | How often deposits and pending payments are checked |
+
+### Note for macOS external drives
+
+Working from an ExFAT/FAT drive makes macOS create `._*` files beside every file. Git,
+TypeScript, Vitest and ESLint ignore them; if a tool trips on one, run
+`npm run clean:appledouble`.
