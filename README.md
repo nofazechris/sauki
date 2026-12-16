@@ -538,3 +538,7 @@ Every setting is documented in [.env.example](.env.example). The main ones:
 Working from an ExFAT/FAT drive makes macOS create `._*` files beside every file. Git,
 TypeScript, Vitest and ESLint ignore them; if a tool trips on one, run
 `npm run clean:appledouble`.
+
+## Licence
+
+[MIT](LICENSE)
