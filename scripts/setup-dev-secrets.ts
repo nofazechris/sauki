@@ -1,0 +1,63 @@
+/**
+ * Creates .env.local from .env.example and fills in development secrets that are empty:
+ *   - DEV_SIGNER_MASTER_KEY: 32 random bytes (base64)
+ *   - PLATFORM_FUNDING_SECRET: a new Testnet keypair, funded with Friendbot
+ * Secrets are written to .env.local only and are never printed. Existing values are kept.
+ *
+ *   npm run setup:dev
+ */
+import { randomBytes } from "node:crypto";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { Keypair } from "@stellar/stellar-sdk";
+
+const ENV_FILE = ".env.local";
+const FRIENDBOT = "https://friendbot.stellar.org";
+
+function readValue(lines: string[], key: string): string {
+  const line = lines.find((l) => l.startsWith(`${key}=`));
+  return line ? line.slice(key.length + 1).trim() : "";
+}
+
+function setValue(lines: string[], key: string, value: string): void {
+  const i = lines.findIndex((l) => l.startsWith(`${key}=`));
+  if (i >= 0) lines[i] = `${key}=${value}`;
+  else lines.push(`${key}=${value}`);
+}
+
+async function main() {
+  if (!existsSync(ENV_FILE)) {
+    copyFileSync(".env.example", ENV_FILE);
+    console.log(`Created ${ENV_FILE} from .env.example`);
+  }
+  const lines = readFileSync(ENV_FILE, "utf8").split("\n");
+  const network = readValue(lines, "STELLAR_NETWORK") || "testnet";
+
+  if (!readValue(lines, "DEV_SIGNER_MASTER_KEY")) {
+    setValue(lines, "DEV_SIGNER_MASTER_KEY", randomBytes(32).toString("base64"));
+    console.log("Generated DEV_SIGNER_MASTER_KEY");
+  } else {
+    console.log("DEV_SIGNER_MASTER_KEY already set, kept");
+  }
+
+  if (!readValue(lines, "PLATFORM_FUNDING_SECRET")) {
+    if (network !== "testnet") throw new Error("Refusing to generate a funding account for a non-testnet network");
+    const kp = Keypair.random();
+    const res = await fetch(`${FRIENDBOT}?addr=${encodeURIComponent(kp.publicKey())}`);
+    if (!res.ok) throw new Error(`Friendbot failed (${res.status}). Try again in a minute.`);
+    setValue(lines, "PLATFORM_FUNDING_SECRET", kp.secret());
+    console.log(`Created and funded Testnet platform account ${kp.publicKey()}`);
+    console.log(`  https://stellar.expert/explorer/testnet/account/${kp.publicKey()}`);
+  } else {
+    console.log("PLATFORM_FUNDING_SECRET already set, kept");
+  }
+
+  writeFileSync(ENV_FILE, lines.join("\n"), { mode: 0o600 });
+  if (!readValue(lines, "DATABASE_URL")) {
+    console.log(`\nNext: paste your Neon connection string into DATABASE_URL in ${ENV_FILE}, then run npm run db:migrate`);
+  }
+}
+
+main().catch((err: unknown) => {
+  console.error(err instanceof Error ? err.message : "Setup failed");
+  process.exit(1);
+});
