@@ -98,3 +98,52 @@ describe("closed-beta settings", () => {
     }
   });
 });
+
+describe("Google Cloud KMS settings", () => {
+  const ring = "projects/sauki/locations/europe-west1/keyRings/sauki";
+  const platformVersion = `${ring}/cryptoKeys/sauki-funding/cryptoKeyVersions/1`;
+  const platformPk = Keypair.random().publicKey();
+  const mainnet = {
+    DATABASE_URL: base.DATABASE_URL,
+    STELLAR_NETWORK: "public",
+    SIGNER_PROVIDER: "gcp-kms",
+    GCP_KMS_KEY_RING: ring,
+    GCP_KMS_PLATFORM_KEY_VERSION: platformVersion,
+    PLATFORM_PUBLIC_KEY: platformPk,
+    USSD_WEBHOOK_SECRET: "a-long-gateway-secret-value",
+  };
+
+  it("accepts a full mainnet closed-beta configuration with no keys in the environment", () => {
+    const { config, secrets } = parseEnv(mainnet);
+    expect(config.signerProvider).toBe("gcp-kms");
+    expect(config.kms).toEqual({
+      keyRing: ring,
+      protection: "software",
+      platform: { keyVersionName: platformVersion, publicKey: platformPk },
+    });
+    expect(secrets.platformFundingSecret).toBeNull();
+    expect(config.access.mode).toBe("invite_only");
+    expect(config.ussd.simulatorEnabled).toBe(false);
+  });
+
+  it("requires a key ring for the KMS signer", () => {
+    expect(() => parseEnv({ ...base, SIGNER_PROVIDER: "gcp-kms" })).toThrow(/GCP_KMS_KEY_RING: is required/);
+    expect(() => parseEnv({ ...base, SIGNER_PROVIDER: "gcp-kms", GCP_KMS_KEY_RING: "my-ring" })).toThrow(/GCP_KMS_KEY_RING/);
+  });
+
+  it("refuses a funding secret in the environment on mainnet", () => {
+    expect(() => parseEnv({ ...mainnet, GCP_KMS_PLATFORM_KEY_VERSION: "", PLATFORM_FUNDING_SECRET: fundingSecret })).toThrow(
+      /must not be used on mainnet/,
+    );
+  });
+
+  it("needs exactly one funding signer", () => {
+    const { PLATFORM_FUNDING_SECRET: _drop, ...noFunding } = base;
+    void _drop;
+    expect(() => parseEnv(noFunding)).toThrow(/PLATFORM_FUNDING_SECRET: is required unless/);
+    expect(() =>
+      parseEnv({ ...base, GCP_KMS_PLATFORM_KEY_VERSION: platformVersion, PLATFORM_PUBLIC_KEY: platformPk }),
+    ).toThrow(/must not be set together/);
+  });
+});
+

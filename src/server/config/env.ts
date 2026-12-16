@@ -28,10 +28,32 @@ export const envSchema = z
       .string()
       .refine((v) => StrKey.isValidEd25519PublicKey(v), "must be a valid Stellar public key")
       .optional(),
+    /** Funding account key in the environment. Not allowed on mainnet: use GCP_KMS_PLATFORM_KEY_VERSION. */
     PLATFORM_FUNDING_SECRET: z
       .string()
-      .refine((v) => StrKey.isValidEd25519SecretSeed(v), "must be a valid Stellar secret seed"),
-    SIGNER_PROVIDER: z.enum(["dev-testnet"]).default("dev-testnet"),
+      .refine((v) => StrKey.isValidEd25519SecretSeed(v), "must be a valid Stellar secret seed")
+      .optional(),
+    SIGNER_PROVIDER: z.enum(["dev-testnet", "gcp-kms"]).default("dev-testnet"),
+    /** Cloud KMS key ring for wallet keys: projects/<project>/locations/<location>/keyRings/<ring> */
+    GCP_KMS_KEY_RING: z
+      .string()
+      .regex(/^projects\/[^/]+\/locations\/[^/]+\/keyRings\/[^/]+$/, "must look like projects/<p>/locations/<l>/keyRings/<r>")
+      .optional(),
+    GCP_KMS_PROTECTION_LEVEL: z.enum(["software", "hsm"]).default("software"),
+    /** Funding account held in Cloud KMS: the key VERSION resource name, plus its Stellar address. */
+    GCP_KMS_PLATFORM_KEY_VERSION: z
+      .string()
+      .regex(
+        /^projects\/[^/]+\/locations\/[^/]+\/keyRings\/[^/]+\/cryptoKeys\/[^/]+\/cryptoKeyVersions\/\d+$/,
+        "must be a full cryptoKeyVersions resource name",
+      )
+      .optional(),
+    PLATFORM_PUBLIC_KEY: z
+      .string()
+      .refine((v) => StrKey.isValidEd25519PublicKey(v), "must be a valid Stellar public key")
+      .optional(),
+    /** Optional service-account JSON, base64-encoded. Unset: Application Default Credentials. */
+    GCP_CREDENTIALS_JSON_BASE64: z.string().optional(),
     DEV_SIGNER_MASTER_KEY: z
       .string()
       .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64-encoded")
@@ -72,6 +94,33 @@ export const envSchema = z
         message: "the dev-testnet signer may only be used with STELLAR_NETWORK=testnet",
       });
     }
+    if (env.SIGNER_PROVIDER === "gcp-kms" && !env.GCP_KMS_KEY_RING) {
+      ctx.addIssue({ code: "custom", path: ["GCP_KMS_KEY_RING"], message: "is required by the gcp-kms signer" });
+    }
+    if (env.GCP_KMS_PLATFORM_KEY_VERSION && !env.PLATFORM_PUBLIC_KEY) {
+      ctx.addIssue({ code: "custom", path: ["PLATFORM_PUBLIC_KEY"], message: "is required with GCP_KMS_PLATFORM_KEY_VERSION" });
+    }
+    if (env.GCP_KMS_PLATFORM_KEY_VERSION && env.PLATFORM_FUNDING_SECRET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PLATFORM_FUNDING_SECRET"],
+        message: "must not be set together with GCP_KMS_PLATFORM_KEY_VERSION (choose one funding signer)",
+      });
+    }
+    if (!env.GCP_KMS_PLATFORM_KEY_VERSION && !env.PLATFORM_FUNDING_SECRET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["PLATFORM_FUNDING_SECRET"],
+        message: "is required unless the funding account is in Cloud KMS (GCP_KMS_PLATFORM_KEY_VERSION)",
+      });
+    }
+    if (env.GCP_CREDENTIALS_JSON_BASE64) {
+      try {
+        JSON.parse(Buffer.from(env.GCP_CREDENTIALS_JSON_BASE64, "base64").toString("utf8"));
+      } catch {
+        ctx.addIssue({ code: "custom", path: ["GCP_CREDENTIALS_JSON_BASE64"], message: "must be base64-encoded JSON" });
+      }
+    }
     if (env.SIGNER_PROVIDER === "dev-testnet" && !env.DEV_SIGNER_MASTER_KEY) {
       ctx.addIssue({ code: "custom", path: ["DEV_SIGNER_MASTER_KEY"], message: "is required by the dev-testnet signer" });
     }
@@ -105,6 +154,13 @@ export const envSchema = z
       if (!env.USSD_WEBHOOK_SECRET) {
         ctx.addIssue({ code: "custom", path: ["USSD_WEBHOOK_SECRET"], message: "is required on mainnet" });
       }
+      if (env.PLATFORM_FUNDING_SECRET) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["PLATFORM_FUNDING_SECRET"],
+          message: "must not be used on mainnet: keep the funding account in Cloud KMS (GCP_KMS_PLATFORM_KEY_VERSION)",
+        });
+      }
     }
   });
 
@@ -121,7 +177,13 @@ const MAINNET_DEFAULT_LIMITS: Record<(typeof LIMIT_KEYS)[number], string> = {
 export interface AppConfig {
   readonly databaseUrl: string;
   readonly stellar: StellarNetworkConfig;
-  readonly signerProvider: "dev-testnet";
+  readonly signerProvider: "dev-testnet" | "gcp-kms";
+  readonly kms: {
+    readonly keyRing: string | null;
+    readonly protection: "software" | "hsm";
+    /** Funding account in KMS; null means it comes from PLATFORM_FUNDING_SECRET. */
+    readonly platform: { readonly keyVersionName: string; readonly publicKey: string } | null;
+  };
   readonly wallet: { readonly startingBalanceXlm: string };
   readonly pin: {
     readonly minLength: number;
@@ -142,7 +204,10 @@ export interface AppConfig {
 
 /** Secrets are parsed here but only handed out through `@/server/config/secrets`. */
 export interface AppSecrets {
-  readonly platformFundingSecret: string;
+  /** null when the funding account is held in Cloud KMS. */
+  readonly platformFundingSecret: string | null;
+  /** Service-account JSON for Cloud KMS; null means Application Default Credentials. */
+  readonly gcpCredentialsJson: string | null;
   readonly devSignerMasterKey: Buffer | null;
   readonly ussdWebhookSecret: string | null;
 }
@@ -186,6 +251,14 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
         usdcIssuer: env.USDC_ISSUER,
       }),
       signerProvider: env.SIGNER_PROVIDER,
+      kms: {
+        keyRing: env.GCP_KMS_KEY_RING ?? null,
+        protection: env.GCP_KMS_PROTECTION_LEVEL,
+        platform:
+          env.GCP_KMS_PLATFORM_KEY_VERSION && env.PLATFORM_PUBLIC_KEY
+            ? { keyVersionName: env.GCP_KMS_PLATFORM_KEY_VERSION, publicKey: env.PLATFORM_PUBLIC_KEY }
+            : null,
+      },
       wallet: { startingBalanceXlm: env.WALLET_STARTING_BALANCE_XLM },
       pin: {
         minLength: env.PIN_MIN_LENGTH,
@@ -210,7 +283,10 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
       },
     },
     secrets: {
-      platformFundingSecret: env.PLATFORM_FUNDING_SECRET,
+      platformFundingSecret: env.PLATFORM_FUNDING_SECRET ?? null,
+      gcpCredentialsJson: env.GCP_CREDENTIALS_JSON_BASE64
+        ? Buffer.from(env.GCP_CREDENTIALS_JSON_BASE64, "base64").toString("utf8")
+        : null,
       devSignerMasterKey: env.DEV_SIGNER_MASTER_KEY ? Buffer.from(env.DEV_SIGNER_MASTER_KEY, "base64") : null,
       ussdWebhookSecret: env.USSD_WEBHOOK_SECRET ?? null,
     },

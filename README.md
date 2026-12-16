@@ -40,8 +40,9 @@ The full plan, architecture diagram, schema and risks are in [docs/PLAN.md](docs
 
 ## Closed beta on mainnet
 
-Not live yet. The invite list, per-account send limits and mainnet safety checks are built
-and tested; a production signer, a live USSD code and hosting are still needed. See
+Not live yet. The invite list, per-account send limits, mainnet safety checks and a Google
+Cloud KMS signer ([docs/GOOGLE-KMS.md](docs/GOOGLE-KMS.md)) are built and tested; the Google
+Cloud account, a live USSD code and hosting are still needed. See
 [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 
 ## Requirements

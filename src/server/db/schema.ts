@@ -165,6 +165,16 @@ export const devSignerKeys = pgTable("dev_signer_keys", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/**
+ * Google Cloud KMS signer key index. Holds NO key material: only which KMS key version
+ * signs for which Stellar account. The private keys stay inside Cloud KMS.
+ */
+export const kmsSignerKeys = pgTable("kms_signer_keys", {
+  publicKey: text("public_key").primaryKey(),
+  keyVersionName: text("key_version_name").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type User = typeof users.$inferSelect;
 export type Wallet = typeof wallets.$inferSelect;
 export type TransactionRecord = typeof transactions.$inferSelect;

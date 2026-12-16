@@ -15,15 +15,18 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:testnet": "RUN_TESTNET_TESTS=1 vitest run tests/live",
+    "test:kms": "RUN_GCP_KMS_TESTS=1 vitest run tests/live/gcp-kms.test.ts",
     "db:generate": "npm run clean:appledouble && drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "setup:dev": "tsx scripts/setup-dev-secrets.ts",
     "demo:reset": "tsx scripts/demo-reset.ts",
+    "kms:address": "tsx scripts/kms-address.ts",
     "clean:appledouble": "find . -name '._*' -not -path './.git/*' -delete"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
+    "@google-cloud/kms": "^6.5.0",
     "@node-rs/argon2": "^2.2.2",
     "@stellar/stellar-sdk": "^17.5.0",
     "drizzle-orm": "^0.45.4",
