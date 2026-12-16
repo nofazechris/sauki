@@ -247,6 +247,52 @@ describe("payments and deposits", () => {
     });
   });
 
+  describe("closed-beta limits", () => {
+    const limits = { USDC: { perPayment: "20", daily: "30" }, XLM: { perPayment: null, daily: null } };
+    const limited = () =>
+      new PaymentService({
+        db,
+        gateway,
+        walletSigner: signer,
+        balances,
+        trustlines: provisioning,
+        limits,
+        confirmWaitMs: 0,
+        sleep: async () => {},
+        clock: () => now,
+      });
+    const usdcTo = async (amount: string) => request({ recipient: { kind: "phone", userId: b.id }, asset: "USDC", amount });
+
+    it("refuses a payment above the per-payment limit before anything is signed", async () => {
+      const before = gateway.submitted.length;
+      expect(await limited().send(await usdcTo("20.0000001"))).toEqual({ status: "failed", reason: "limit_exceeded" });
+      expect(gateway.submitted.length).toBe(before);
+      const [row] = await db.select().from(transactions).where(eq(transactions.transactionType, "send_phone"));
+      expect(row).toMatchObject({ status: "failed", failureReason: "limit_exceeded" });
+    });
+
+    it("enforces a rolling 24-hour total per asset, ignoring failed payments", async () => {
+      const svc = limited();
+      expect((await svc.send(await usdcTo("20"))).status).toBe("successful");
+      expect((await svc.send(await usdcTo("25"))).status).toBe("failed"); // per-payment limit; not counted
+      expect((await svc.send(await usdcTo("10"))).status).toBe("successful"); // exactly 30 is allowed
+      expect(await svc.send(await usdcTo("0.01"))).toEqual({ status: "failed", reason: "limit_exceeded" });
+      // XLM has its own (here unlimited) allowance.
+      expect((await svc.send(await request({ recipient: { kind: "phone", userId: b.id }, amount: "5" }))).status).toBe("successful");
+      // A day later the allowance is back.
+      now = new Date(now.getTime() + 25 * 60 * 60 * 1000);
+      expect((await svc.send(await usdcTo("15"))).status).toBe("successful");
+      expect(await usdc(b.pk)).toBe("45.0000000");
+    });
+
+    it("never lets parallel payments slip past the daily limit", async () => {
+      const svc = limited();
+      const results = await Promise.all([svc.send(await usdcTo("20")), svc.send(await usdcTo("20"))]);
+      expect(results.filter((r) => r.status === "successful").length).toBeLessThanOrEqual(1);
+      expect(Number((await usdc(b.pk)) ?? "0")).toBeLessThanOrEqual(30);
+    });
+  });
+
   describe("deposit monitor", () => {
     it("records external deposits once, and not the platform's account funding", async () => {
       expect(await deposits.syncUser(a.id)).toBe(2);

@@ -27,6 +27,7 @@ const FAILURE_TEXT: Record<PaymentFailure, string> = {
   sender_wallet_not_ready: MSG.walletPending,
   network_unavailable: "The Stellar network is unavailable. No money was moved. Please try again later.",
   expired: "Payment was not confirmed in time and has been cancelled. No money was moved.",
+  limit_exceeded: "Payment failed: above the beta limit for your account. No money was moved.",
   rejected: "Payment failed. No money was moved.",
 };
 

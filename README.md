@@ -38,6 +38,12 @@ The full plan, architecture diagram, schema and risks are in [docs/PLAN.md](docs
 | Test funds button | **Testnet-only demo helper**: a throwaway "external wallet" sends real Testnet XLM, plus Circle test USDC bought on the Testnet DEX, to a registered number. Disabled whenever the simulator is off or the network isn't Testnet |
 | USSD gateway | Reference form-encoded adapter at `POST /api/ussd/form`; no provider contracted. Refuses requests until `USSD_WEBHOOK_SECRET` is set |
 
+## Closed beta on mainnet
+
+Not live yet. The invite list, per-account send limits and mainnet safety checks are built
+and tested; a production signer, a live USSD code and hosting are still needed. See
+[docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
+
 ## Requirements
 
 - Node.js 22.12 or newer, npm

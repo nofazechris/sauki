@@ -1,5 +1,8 @@
 import { StrKey } from "@stellar/stellar-sdk";
 import { z } from "zod";
+import type { AccessConfig } from "@/server/beta/access";
+import type { PaymentLimits } from "@/server/payments/limits";
+import { normalizePhoneNumber } from "@/server/phone/normalize";
 import { resolveNetworkConfig, type StellarNetworkConfig } from "@/server/stellar/network";
 
 /**
@@ -51,6 +54,15 @@ export const envSchema = z
     SIMULATOR_ENABLED: z.enum(["true", "false"]).optional(),
     /** Shared secret gateways must send (header x-ussd-secret or ?secret=). Webhooks are refused while unset. */
     USSD_WEBHOOK_SECRET: z.string().min(16, "must be at least 16 characters").optional(),
+    /** Closed beta: "invite_only" lets only BETA_INVITED_NUMBERS register. Default: open on testnet, invite_only on mainnet. */
+    REGISTRATION_ACCESS: z.enum(["open", "invite_only"]).optional(),
+    /** Comma-separated phone numbers allowed to register in invite_only mode (local or +234 format). */
+    BETA_INVITED_NUMBERS: z.string().optional(),
+    /** Send limits (decimal amounts). Unset means no limit on testnet; mainnet has conservative defaults. "none" disables one. */
+    LIMIT_USDC_PER_PAYMENT: z.string().optional(),
+    LIMIT_USDC_DAILY: z.string().optional(),
+    LIMIT_XLM_PER_PAYMENT: z.string().optional(),
+    LIMIT_XLM_DAILY: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.SIGNER_PROVIDER === "dev-testnet" && env.STELLAR_NETWORK !== "testnet") {
@@ -66,7 +78,45 @@ export const envSchema = z
     if (env.PIN_MIN_LENGTH > env.PIN_MAX_LENGTH) {
       ctx.addIssue({ code: "custom", path: ["PIN_MIN_LENGTH"], message: "must not exceed PIN_MAX_LENGTH" });
     }
+    for (const key of LIMIT_KEYS) {
+      const v = env[key];
+      if (v !== undefined && v !== "none" && !/^\d{1,12}(\.\d{1,7})?$/.test(v)) {
+        ctx.addIssue({ code: "custom", path: [key], message: 'must be a decimal amount or "none"' });
+      }
+    }
+    (env.BETA_INVITED_NUMBERS ?? "")
+      .split(/[,;\n]/)
+      .map((n) => n.trim())
+      .filter(Boolean)
+      .forEach((n, i) => {
+        if (!normalizePhoneNumber(n, "NG").ok) {
+          ctx.addIssue({ code: "custom", path: ["BETA_INVITED_NUMBERS"], message: `entry ${i + 1} is not a valid Nigerian phone number` });
+        }
+      });
+    if (env.STELLAR_NETWORK === "public") {
+      // Mainnet moves real money: the safety rails below are not optional there.
+      if (env.SIMULATOR_ENABLED === "true") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["SIMULATOR_ENABLED"],
+          message: "must not be true on mainnet: the browser simulator lets anyone choose any phone number",
+        });
+      }
+      if (!env.USSD_WEBHOOK_SECRET) {
+        ctx.addIssue({ code: "custom", path: ["USSD_WEBHOOK_SECRET"], message: "is required on mainnet" });
+      }
+    }
   });
+
+const LIMIT_KEYS = ["LIMIT_USDC_PER_PAYMENT", "LIMIT_USDC_DAILY", "LIMIT_XLM_PER_PAYMENT", "LIMIT_XLM_DAILY"] as const;
+
+/** Conservative closed-beta defaults on mainnet when a limit is not set explicitly. */
+const MAINNET_DEFAULT_LIMITS: Record<(typeof LIMIT_KEYS)[number], string> = {
+  LIMIT_USDC_PER_PAYMENT: "25",
+  LIMIT_USDC_DAILY: "100",
+  LIMIT_XLM_PER_PAYMENT: "25",
+  LIMIT_XLM_DAILY: "100",
+};
 
 export interface AppConfig {
   readonly databaseUrl: string;
@@ -80,6 +130,8 @@ export interface AppConfig {
     readonly lockoutMinutes: number;
   };
   readonly jobs: { readonly pollSeconds: number };
+  readonly access: AccessConfig;
+  readonly limits: PaymentLimits;
   readonly ussd: {
     readonly sessionTtlSeconds: number;
     readonly walletWaitMs: number;
@@ -112,6 +164,19 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
     throw new EnvValidationError(result.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`));
   }
   const env = result.data;
+  const mainnet = env.STELLAR_NETWORK === "public";
+  const limit = (key: (typeof LIMIT_KEYS)[number]): string | null => {
+    const v = env[key] ?? (mainnet ? MAINNET_DEFAULT_LIMITS[key] : undefined);
+    return v === undefined || v === "none" ? null : v;
+  };
+  const invitedNumbers = (env.BETA_INVITED_NUMBERS ?? "")
+    .split(/[,;\n]/)
+    .map((n) => n.trim())
+    .filter(Boolean)
+    .map((n) => {
+      const r = normalizePhoneNumber(n, "NG");
+      return r.ok ? r.e164 : "";
+    });
   return {
     config: {
       databaseUrl: env.DATABASE_URL,
@@ -129,6 +194,14 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
         lockoutMinutes: env.PIN_LOCKOUT_MINUTES,
       },
       jobs: { pollSeconds: env.BACKGROUND_POLL_SECONDS },
+      access: {
+        mode: env.REGISTRATION_ACCESS ?? (mainnet ? "invite_only" : "open"),
+        invitedNumbers: [...new Set(invitedNumbers)],
+      },
+      limits: {
+        USDC: { perPayment: limit("LIMIT_USDC_PER_PAYMENT"), daily: limit("LIMIT_USDC_DAILY") },
+        XLM: { perPayment: limit("LIMIT_XLM_PER_PAYMENT"), daily: limit("LIMIT_XLM_DAILY") },
+      },
       ussd: {
         sessionTtlSeconds: env.USSD_SESSION_TTL_SECONDS,
         walletWaitMs: env.USSD_WALLET_WAIT_MS,

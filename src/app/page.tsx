@@ -71,10 +71,12 @@ const SECURITY = [
 export default function Home() {
   let network: string = "testnet";
   let code = "*384*78#";
+  let demo = true;
   try {
     const config = getConfig();
     network = config.stellar.network;
     code = config.ussd.serviceCode;
+    demo = config.ussd.simulatorEnabled;
   } catch {
     // Unconfigured server: the landing page still renders; the demo page explains setup.
   }
@@ -82,7 +84,7 @@ export default function Home() {
 
   return (
     <>
-      <SiteHeader testnet={testnet} />
+      <SiteHeader testnet={testnet} demo={demo} />
 
       <main className="px-[max(5vw,16px)]">
         {/* Hero */}
@@ -97,9 +99,11 @@ export default function Home() {
               It runs on the same USSD menus Nigerians already use for banking and airtime.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/demo" className="inline-flex min-h-12 items-center bg-signal px-6 font-semibold text-white transition hover:bg-ink">
-                Try the demo
-              </Link>
+              {demo && (
+                <Link href="/demo" className="inline-flex min-h-12 items-center bg-signal px-6 font-semibold text-white transition hover:bg-ink">
+                  Try the demo
+                </Link>
+              )}
               <a href="#how" className="inline-flex min-h-12 items-center border-2 border-ink px-6 font-semibold transition hover:bg-ink hover:text-paper">
                 How it works
               </a>
@@ -164,25 +168,27 @@ export default function Home() {
       </main>
 
       {/* Demo band */}
-      <section className="bg-signal px-[max(5vw,16px)] py-14 text-white">
-        <div className="mx-auto flex max-w-[1240px] flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2 className="max-w-[22ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-              Dial it in your browser.
-            </h2>
-            <p className="mt-3 max-w-[56ch] text-white/85">
-              The demo phone uses the same backend a mobile network would. Accounts, balances and payments are real Stellar{" "}
-              {network} activity you can check on a block explorer.
-            </p>
+      {demo && (
+        <section className="bg-signal px-[max(5vw,16px)] py-14 text-white">
+          <div className="mx-auto flex max-w-[1240px] flex-col gap-6 md:flex-row md:items-end md:justify-between">
+            <div>
+              <h2 className="max-w-[22ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
+                Dial it in your browser.
+              </h2>
+              <p className="mt-3 max-w-[56ch] text-white/85">
+                The demo phone uses the same backend a mobile network would. Accounts, balances and payments are real Stellar{" "}
+                {network} activity you can check on a block explorer.
+              </p>
+            </div>
+            <Link href="/demo" className="inline-flex min-h-12 shrink-0 items-center bg-white px-7 font-semibold text-[#0e0e0e] transition hover:bg-[#0e0e0e] hover:text-white">
+              Open the demo
+            </Link>
           </div>
-          <Link href="/demo" className="inline-flex min-h-12 shrink-0 items-center bg-white px-7 font-semibold text-[#0e0e0e] transition hover:bg-[#0e0e0e] hover:text-white">
-            Open the demo
-          </Link>
-        </div>
-      </section>
+        </section>
+      )}
 
       <div className="pt-10">
-        <SiteFooter testnet={testnet} />
+        <SiteFooter testnet={testnet} demo={demo} />
       </div>
     </>
   );

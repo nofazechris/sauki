@@ -1,9 +1,10 @@
 import { BASE_FEE, Operation, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { recordAuditEvent } from "@/server/audit/audit";
 import { toStroops, type BalanceReader } from "@/server/balances/balance-service";
 import { transactions, wallets, type TransactionRecord, type Wallet } from "@/server/db/schema";
 import type { AppDatabase } from "@/server/db/types";
+import { exceedsLimits, NO_LIMITS, type PaymentLimits } from "@/server/payments/limits";
 import type { PaymentFailure, PaymentOutcome, PaymentRequest, PaymentsPort } from "@/server/payments/port";
 import { issueSigningAuthorization, SigningError, type WalletSigner } from "@/server/signing";
 import type { StellarFailureCode } from "@/server/stellar/errors";
@@ -21,6 +22,8 @@ export interface PaymentServiceDeps {
   readonly walletSigner: WalletSigner;
   readonly balances: BalanceReader;
   readonly trustlines: Pick<WalletProvisioningService, "ensureUsdcTrustline">;
+  /** Closed-beta send limits. Absent means no limits. */
+  readonly limits?: PaymentLimits;
   /** Seconds the transaction stays valid. After this it can never be applied. */
   readonly txTimeoutSeconds?: number;
   /** How long `send` keeps checking a timed-out submission before answering "pending". */
@@ -109,6 +112,10 @@ export class PaymentService implements PaymentsPort {
       const winner = await this.findByKey(req.senderUserId, req.idempotencyKey);
       return winner ? duplicateOf(winner) : { status: "failed", reason: "rejected" };
     }
+
+    // ── Beta limits. Checked after the row is saved, so the 24-hour total includes this
+    // payment and any made at the same moment: concurrent payments can't both slip under. ──
+    if (await this.overLimit(req)) return this.fail(row, "limit_exceeded");
 
     // ── Check live on-chain state before signing ─────────────────────────────
     let precheck: PaymentFailure | null;
@@ -236,6 +243,25 @@ export class PaymentService implements PaymentsPort {
     return null;
   }
 
+  private async overLimit(req: PaymentRequest): Promise<boolean> {
+    const limits = (this.deps.limits ?? NO_LIMITS)[req.asset];
+    if (limits.perPayment === null && limits.daily === null) return false;
+    const since = new Date(this.now().getTime() - 24 * 60 * 60 * 1000);
+    const [{ total } = { total: "0" }] = await this.deps.db
+      .select({ total: sql<string>`coalesce(sum(${transactions.amount}), 0)::text` })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.userId, req.senderUserId),
+          eq(transactions.assetCode, req.asset),
+          ne(transactions.transactionType, "deposit"),
+          inArray(transactions.status, ["pending", "successful"]),
+          gte(transactions.createdAt, since),
+        ),
+      );
+    return exceedsLimits(limits, req.amount, trimDecimal(total));
+  }
+
   private async activeWalletOf(userId: string): Promise<Wallet | null> {
     const [w] = await this.deps.db
       .select()
@@ -279,6 +305,12 @@ export class PaymentService implements PaymentsPort {
     });
     return { status: "failed", reason };
   }
+}
+
+/** Postgres sums can carry more than 7 decimal places; amounts never do, so trimming is exact. */
+function trimDecimal(v: string): string {
+  const [whole = "0", frac = ""] = v.split(".");
+  return frac ? `${whole}.${frac.slice(0, 7)}` : whole;
 }
 
 function duplicateOf(row: TransactionRecord): PaymentOutcome {

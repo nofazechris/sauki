@@ -46,6 +46,8 @@ describe("USSD engine", () => {
   let payments: SpyPayments;
   let now: Date;
   let seq = 0;
+  /** Closed-beta invite list for the engine; null means open registration. */
+  let invited: Set<string> | null = null;
 
   beforeEach(async () => {
     ({ db, close } = await createTestDb());
@@ -75,13 +77,17 @@ describe("USSD engine", () => {
       balances: new BalanceService(gateway),
       history: new HistoryService(db),
       payments,
+      access: { canRegister: (e164: string) => invited === null || invited.has(e164) },
       pinPolicy: { minLength: 4, maxLength: 6 },
       network: "testnet",
       log: () => {},
       clock,
     });
   });
-  afterEach(() => close());
+  afterEach(async () => {
+    invited = null;
+    await close();
+  });
 
   /** One dial of the service code from `phone`. */
   function dial(phone: string, provider = "simulator") {
@@ -361,6 +367,22 @@ describe("USSD engine", () => {
 
   it("uses the placeholder payment port honestly when no executor is wired", async () => {
     expect(await new PaymentsNotEnabled().send()).toEqual({ status: "unavailable" });
+  });
+
+  describe("closed beta", () => {
+    it("tells numbers that are not invited before asking for a PIN, and lets invited numbers register", async () => {
+      invited = new Set(["+2348031234567"]);
+      const outsider = dial("+2348121239876");
+      await outsider.start();
+      const refused = await outsider.send("1");
+      expect(refused).toMatchObject({ type: "END" });
+      expect(refused.message).toMatch(/closed beta/);
+      expect(await db.select().from(users)).toHaveLength(0);
+
+      const guest = dial("+2348031234567");
+      await guest.start();
+      expect((await guest.send("1")).message).toMatch(/Create an account for/);
+    });
   });
 });
 

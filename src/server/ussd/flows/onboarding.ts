@@ -9,6 +9,8 @@ const HELP =
   "Sauki: send and receive digital dollars (USDC) and XLM from any phone. " +
   "This is a Testnet demo: balances are test tokens with no value.";
 
+export const NOT_INVITED = "Sauki is in closed beta. This number is not on the invite list yet.";
+
 export const REGISTERED_OK = "Your account has been created successfully. Your Stellar wallet is ready.";
 const REGISTERED_PENDING =
   "Your account has been created. Your Stellar wallet is being set up. Dial again in a minute to log in.";
@@ -26,7 +28,9 @@ export const onboardingStates: Record<string, StateHandler> = {
       select: async (ctx) =>
         (await ctx.deps.users.findByPhone(ctx.phone.e164))
           ? end("This number already has an account. Dial again and choose 2 to log in.")
-          : goto("REG_CONFIRM"),
+          : ctx.deps.access && !ctx.deps.access.canRegister(ctx.phone.e164)
+            ? end(NOT_INVITED)
+            : goto("REG_CONFIRM"),
     },
     {
       label: "Login",
@@ -68,9 +72,9 @@ export const onboardingStates: Record<string, StateHandler> = {
       }
       const result = await ctx.deps.registration.register({ phoneNumber: ctx.phone.e164, pinHash });
       if (!result.ok) {
-        return result.error === "already_registered"
-          ? end("This number already has an account. Dial again and choose 2 to log in.")
-          : end("Sorry, we could not create your account. Please try again later.");
+        if (result.error === "already_registered") return end("This number already has an account. Dial again and choose 2 to log in.");
+        if (result.error === "not_invited") return end(NOT_INVITED);
+        return end("Sorry, we could not create your account. Please try again later.");
       }
       return end(result.wallet.status === "active" ? REGISTERED_OK : REGISTERED_PENDING);
     },

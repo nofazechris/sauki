@@ -26,6 +26,8 @@ export type PaymentFailure =
   | "network_unavailable"
   /** Submitted but never included before its time bound: it can no longer be applied. */
   | "expired"
+  /** Above the closed-beta per-payment or 24-hour limit. */
+  | "limit_exceeded"
   | "rejected";
 
 export type PaymentOutcome =

@@ -111,4 +111,18 @@ describe("RegistrationService", () => {
     if (!r.ok) return;
     expect(await registration.ensureWallet(r.user.id)).toMatchObject({ status: "active" });
   });
+
+  it("closed beta: refuses numbers that are not invited, before creating anything", async () => {
+    const gated = new RegistrationService({
+      db,
+      pins,
+      users: new UserRepository(db),
+      provisioning: { provisionWallet: () => Promise.reject(new Error("must not be called")) },
+      access: { canRegister: (e164) => e164 === "+2348031234567" },
+      log: () => {},
+    });
+    const r = await gated.registerWithPin({ phoneNumber: "+2348121239876", pin: "2580", pinConfirmation: "2580" });
+    expect(r).toEqual({ ok: false, error: "not_invited" });
+    expect(await db.select().from(users)).toHaveLength(0);
+  });
 });

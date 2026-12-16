@@ -1,4 +1,5 @@
 import { recordAuditEvent } from "@/server/audit/audit";
+import type { AccessPolicy } from "@/server/beta/access";
 import { isPinHash } from "@/server/auth/pin-hash";
 import type { PinService } from "@/server/auth/pin-service";
 import { users, type User } from "@/server/db/schema";
@@ -12,6 +13,8 @@ export type RegistrationError =
   | "invalid_phone"
   | "unsupported_country"
   | "already_registered"
+  /** Closed beta: the number is not on the invite list. */
+  | "not_invited"
   | "pin_format"
   | "pin_too_weak"
   | "pin_mismatch";
@@ -30,6 +33,8 @@ export interface RegistrationDeps {
   readonly pins: PinService;
   readonly users: UserRepository;
   readonly provisioning: Pick<WalletProvisioningService, "provisionWallet">;
+  /** Closed-beta gate. Absent means open registration. */
+  readonly access?: Pick<AccessPolicy, "canRegister">;
   /** How long registration waits for the wallet before answering "being set up". USSD screens can't wait long. */
   readonly walletWaitMs?: number;
   readonly log?: (message: string) => void;
@@ -65,6 +70,7 @@ export class RegistrationService {
     const phone = normalizePhoneNumber(input.phoneNumber, input.defaultCountry);
     if (!phone.ok) return { ok: false, error: phone.error };
     if (await this.deps.users.findByPhone(phone.e164)) return { ok: false, error: "already_registered" };
+    if (this.deps.access && !this.deps.access.canRegister(phone.e164)) return { ok: false, error: "not_invited" };
 
     const [user] = await this.deps.db
       .insert(users)

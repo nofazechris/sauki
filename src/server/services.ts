@@ -12,6 +12,7 @@ import { WalletProvisioningService } from "@/server/wallets/provisioning";
 import { BalanceService } from "@/server/balances/balance-service";
 import { HistoryService } from "@/server/history/history-service";
 import { DepositMonitor } from "@/server/deposits/deposit-monitor";
+import { AccessPolicy } from "@/server/beta/access";
 import { PaymentService } from "@/server/payments/payment-service";
 import { UssdEngine } from "@/server/ussd/engine";
 
@@ -34,11 +35,19 @@ async function build() {
     platformSigner: signers.platform,
     startingBalanceXlm: config.wallet.startingBalanceXlm,
   });
-  const registration = new RegistrationService({ db, pins, users, provisioning, walletWaitMs: config.ussd.walletWaitMs });
+  const access = new AccessPolicy(config.access);
+  const registration = new RegistrationService({ db, pins, users, provisioning, access, walletWaitMs: config.ussd.walletWaitMs });
   const auth = new AuthService(db, users, pins, sessions);
   const balances = new BalanceService(gateway);
   const history = new HistoryService(db);
-  const payments = new PaymentService({ db, gateway, walletSigner: signers.wallet, balances, trustlines: provisioning });
+  const payments = new PaymentService({
+    db,
+    gateway,
+    walletSigner: signers.wallet,
+    balances,
+    trustlines: provisioning,
+    limits: config.limits,
+  });
   const deposits = new DepositMonitor({ db, gateway, platformPublicKey: signers.platform.publicKey });
   const engine = new UssdEngine({
     sessions,
@@ -50,6 +59,7 @@ async function build() {
     history,
     payments,
     deposits,
+    access,
     pinPolicy: config.pin,
     network: config.stellar.network,
   });

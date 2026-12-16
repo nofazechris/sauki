@@ -58,3 +58,43 @@ describe("parseEnv", () => {
     expect(() => parseEnv({ ...base, PIN_MIN_LENGTH: "6", PIN_MAX_LENGTH: "4" })).toThrow(/PIN_MIN_LENGTH/);
   });
 });
+
+describe("closed-beta settings", () => {
+  it("leaves Testnet open with no send limits by default", () => {
+    const { config } = parseEnv(base);
+    expect(config.access).toEqual({ mode: "open", invitedNumbers: [] });
+    expect(config.limits).toEqual({ USDC: { perPayment: null, daily: null }, XLM: { perPayment: null, daily: null } });
+  });
+
+  it("normalises the invite list and parses limits, with \"none\" meaning no limit", () => {
+    const { config } = parseEnv({
+      ...base,
+      REGISTRATION_ACCESS: "invite_only",
+      BETA_INVITED_NUMBERS: "0803 123 4567, +2348121239876;08031234567",
+      LIMIT_USDC_PER_PAYMENT: "25",
+      LIMIT_USDC_DAILY: "100.5",
+      LIMIT_XLM_DAILY: "none",
+    });
+    expect(config.access).toEqual({ mode: "invite_only", invitedNumbers: ["+2348031234567", "+2348121239876"] });
+    expect(config.limits.USDC).toEqual({ perPayment: "25", daily: "100.5" });
+    expect(config.limits.XLM).toEqual({ perPayment: null, daily: null });
+  });
+
+  it("rejects bad invite numbers and bad limits", () => {
+    expect(() => parseEnv({ ...base, BETA_INVITED_NUMBERS: "08031234567, +447400123456" })).toThrow(/entry 2 is not a valid Nigerian/);
+    expect(() => parseEnv({ ...base, LIMIT_USDC_DAILY: "-5" })).toThrow(/LIMIT_USDC_DAILY/);
+  });
+
+  it("on mainnet, refuses the browser simulator and requires the gateway secret", () => {
+    try {
+      parseEnv({ ...base, STELLAR_NETWORK: "public", SIMULATOR_ENABLED: "true" });
+      expect.unreachable();
+    } catch (err) {
+      const problems = (err as EnvValidationError).problems.join("\n");
+      expect(problems).toMatch(/SIMULATOR_ENABLED: must not be true on mainnet/);
+      expect(problems).toMatch(/USSD_WEBHOOK_SECRET: is required on mainnet/);
+      // And the Testnet-only signer still blocks mainnet until a production signer exists.
+      expect(problems).toMatch(/dev-testnet signer may only be used/);
+    }
+  });
+});

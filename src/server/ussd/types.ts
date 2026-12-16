@@ -36,6 +36,8 @@ export interface EngineDeps {
   readonly balances: BalanceReader;
   readonly history: HistoryReader;
   readonly payments: PaymentsPort;
+  /** Closed-beta registration gate. Absent means open registration. */
+  readonly access?: { canRegister(e164: string): boolean };
   /** Optional: pulls new deposits for a user before history is shown. */
   readonly deposits?: { syncUser(userId: string): Promise<unknown> };
   readonly pinPolicy: { readonly minLength: number; readonly maxLength: number };
