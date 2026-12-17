@@ -3,47 +3,87 @@
 Goal: a small group of invited Nigerian numbers uses Sauki with real USDC and XLM, with
 limits small enough that a mistake costs little.
 
-Status (2026-12-16): the app-side safety rails are built and tested. Mainnet cannot be
-switched on yet, on purpose: the server refuses to start on mainnet until the items under
-"Still to build" exist.
+Status (2026-12-17): the app is ready for a mainnet closed beta. What's left is money and
+accounts outside the code: XLM for the funding account, a live USSD short code, hosting and a
+database. Until there's a live USSD code, nobody can use mainnet: the browser demo phone stays
+off there, because it lets anyone type any number.
+
+## How wallet keys are protected on mainnet
+
+Decided on 2026-12-17: Google Cloud KMS needs a $30 prepayment, so the beta starts with the
+**server-encrypted signer** and moves to KMS later.
+
+- Each wallet's key is encrypted with AES-256-GCM and stored in its own table
+  (`server_signer_keys`). The master key that unlocks them, `SERVER_SIGNER_MASTER_KEY`, lives
+  only in the hosting provider's secret settings, never in the database or Git. It must differ
+  from the Testnet key, so Testnet and mainnet keys can never mix.
+- Every other protection still applies: a fresh PIN for every payment, single-use approvals
+  bound to one transaction, the purpose policy, the key-ownership check and PIN lockouts.
+- **The risk:** anyone who gets both the database and the master key can move every wallet's
+  funds. KMS removes that risk because keys never leave Google.
+
+Because of that risk, the app refuses to start on mainnet with this signer unless:
+
+| Rule | Why |
+|---|---|
+| `MAINNET_KEY_RISK_ACCEPTED=keys-encrypted-on-server` | The operator has read this section and accepts the risk in writing |
+| Registration is invite-only | Only trusted people hold wallets |
+| Every send limit is set, at most 100 per payment and 500 per day for each asset (defaults 25 and 100) | Even a full compromise can only move small amounts |
+| The browser demo phone is off and a gateway secret is set | Only the mobile network, through the aggregator, decides which number is calling |
+
+Moving to Google Cloud KMS later ([GOOGLE-KMS.md](GOOGLE-KMS.md)) needs a small migration
+that isn't built yet: the app uses one wallet signer at a time, so beta wallets made with the
+server-encrypted signer must have their funds moved to new KMS wallets (or both signers must
+run side by side for a while) before the switch.
 
 ## Built and tested
 
 | Rail | What it does | Setting |
-| --- | --- | --- |
+|---|---|---|
 | Invite list | Only listed numbers can create an account. Others hear "Sauki is in closed beta" before choosing a PIN. Existing accounts are unaffected. | `REGISTRATION_ACCESS`, `BETA_INVITED_NUMBERS` |
 | Send limits | Per-payment and rolling 24-hour limits per account and asset. Pending payments count, failed ones don't. Checked after the payment is recorded, so two payments sent at once cannot both slip under the limit. Refused before anything is signed. | `LIMIT_USDC_PER_PAYMENT`, `LIMIT_USDC_DAILY`, `LIMIT_XLM_PER_PAYMENT`, `LIMIT_XLM_DAILY` |
 | Mainnet defaults | On mainnet, registration is invite-only and limits are 25 per payment, 100 per day for each asset, unless set otherwise. | (automatic) |
-| Mainnet refusals | The config refuses mainnet with the browser simulator on (anyone could type any number), without a gateway secret, with the Testnet-only signer, or with the funding key in the environment. | (automatic) |
-| Google Cloud KMS signer | One KMS key per wallet plus one for the funding account. Same authorisation and policy checks as before; every KMS signature is verified before use. | `SIGNER_PROVIDER=gcp-kms`, see [GOOGLE-KMS.md](GOOGLE-KMS.md) |
+| Mainnet refusals | The app refuses mainnet with the Testnet-only signer, with the browser simulator on, without a gateway secret, and (for the server-encrypted signer) without the rules above. | (automatic) |
+| Server-encrypted signer | Encrypted keys in their own table under their own master key, with the rules above. | `SIGNER_PROVIDER=server-encrypted` |
+| Google Cloud KMS signer | One KMS key per wallet; keys never leave Google. Ready for when the $30 prepayment is possible. | `SIGNER_PROVIDER=gcp-kms`, see [GOOGLE-KMS.md](GOOGLE-KMS.md) |
 | Landing page | On mainnet it says "Closed beta" instead of "Testnet" and hides the demo links. | (automatic) |
 
-## Still to build
+## Steps to launch
 
-1. **Google Cloud setup** (signer code is built: see [GOOGLE-KMS.md](GOOGLE-KMS.md)).
-   Each wallet and the funding account get their own Ed25519 key inside Google Cloud KMS;
-   keys never leave Google. What's left is Chris's Google Cloud account, key ring and
-   service account, then a trial on Testnet.
-2. **Live USSD code.** A real short code from an aggregator (for example Africa's Talking)
-   on MTN, Airtel, Glo and 9mobile. The network supplies the caller's number, which is what
-   makes accounts safe. Testing on the aggregator's sandbox comes first.
-3. **Hosting and database.** A public HTTPS server for the gateway webhook and a Neon
-   Postgres database. The background job (deposits, pending payments) needs a server that
-   stays running.
-4. **Mainnet funding account.** Each new wallet is opened with 3 XLM by default (account and
-   USDC trustline reserves plus fees). Fund it for the number of invites plus a margin.
-5. **Monitoring.** Alerts for failed payments, a low funding balance and repeated PIN
-   lockouts. Audit events are already recorded.
-6. **Legal check.** Holding user funds may fall under SEC and CBN digital-asset rules (see
+1. **Create the mainnet settings.**
+
+   ```bash
+   npm run setup:mainnet
+   ```
+
+   It writes `.env.mainnet` (git-ignored, readable only by you) with a new master key, a new
+   funding account and a gateway secret, and prints the funding account's public address.
+   It never prints a secret.
+2. **Fund the funding account.** Send XLM to that address from an exchange or wallet: about
+   2 XLM for its own reserve and fees, plus 3 XLM for each person you invite. Run
+   `npm run setup:mainnet` again to see the live balance.
+3. **Accept the risk.** After reading the section above, set
+   `MAINNET_KEY_RISK_ACCEPTED=keys-encrypted-on-server` in `.env.mainnet`.
+4. **Invite list.** Put the beta numbers in `BETA_INVITED_NUMBERS`.
+5. **Live USSD code.** Get a short code from an aggregator (for example Africa's Talking) on
+   MTN, Airtel, Glo and 9mobile, pointed at `/api/ussd/form` with the gateway secret. Test on
+   the aggregator's sandbox first.
+6. **Hosting and database.** A public HTTPS server that stays running (the background job
+   detects deposits and settles payments) and a **new** Neon database for mainnet, never the
+   Testnet one. Paste the `.env.mainnet` values into the host's secret settings.
+7. **Monitoring.** Watch for failed payments, a low funding balance and repeated PIN lockouts.
+   Audit events are already recorded.
+8. **Legal check.** Holding user funds may fall under SEC and CBN digital-asset rules (see
    [MARKET.md](MARKET.md)). A team-only beta is low risk; take legal advice before inviting
    the public.
 
 ## Decisions for Chris
 
-- Who is on the invite list, and how many people (this sets the funding needed).
+- Who is on the invite list, and how many people (this sets the XLM needed).
 - Whether the default limits (25 per payment, 100 per day) are right.
-- ~~Which cloud to use for the signer~~: Google Cloud KMS (decided 2026-12-16).
 - Which USSD aggregator to apply to, and the budget for the code.
-- Where to host: Render (connected to Claude here) or another host.
+- Where to host.
+- ~~How to protect keys~~: server-encrypted signer for the beta, Google Cloud KMS later
+  (decided 2026-12-17).
 
-Nothing above has been created, bought or deployed.
+Nothing above has been bought or deployed, and no mainnet account has been funded.

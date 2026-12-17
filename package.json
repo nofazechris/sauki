@@ -20,6 +20,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "setup:dev": "tsx scripts/setup-dev-secrets.ts",
+    "setup:mainnet": "tsx scripts/setup-mainnet.ts",
     "demo:reset": "tsx scripts/demo-reset.ts",
     "kms:address": "tsx scripts/kms-address.ts",
     "clean:appledouble": "find . -name '._*' -not -path './.git/*' -delete"

@@ -10,6 +10,9 @@ import { resolveNetworkConfig, type StellarNetworkConfig } from "@/server/stella
  * never their values, so secrets cannot leak into logs or error pages.
  */
 
+/** The exact value MAINNET_KEY_RISK_ACCEPTED must have for the server-encrypted signer on mainnet. */
+export const MAINNET_RISK_PHRASE = "keys-encrypted-on-server";
+
 const decimalString = z.string().regex(/^\d+(\.\d{1,7})?$/, "must be a decimal with at most 7 places");
 const intFromEnv = (def: number, min: number, max: number) => z.coerce.number().int().min(min).max(max).default(def);
 
@@ -33,7 +36,14 @@ export const envSchema = z
       .string()
       .refine((v) => StrKey.isValidEd25519SecretSeed(v), "must be a valid Stellar secret seed")
       .optional(),
-    SIGNER_PROVIDER: z.enum(["dev-testnet", "gcp-kms"]).default("dev-testnet"),
+    SIGNER_PROVIDER: z.enum(["dev-testnet", "gcp-kms", "server-encrypted"]).default("dev-testnet"),
+    /** server-encrypted signer: 32 bytes, base64. Must differ from DEV_SIGNER_MASTER_KEY. */
+    SERVER_SIGNER_MASTER_KEY: z
+      .string()
+      .refine((v) => Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64-encoded")
+      .optional(),
+    /** Written acceptance of the server-encrypted signer's risk on mainnet. See docs/CLOSED-BETA.md. */
+    MAINNET_KEY_RISK_ACCEPTED: z.string().optional(),
     /** Cloud KMS key ring for wallet keys: projects/<project>/locations/<location>/keyRings/<ring> */
     GCP_KMS_KEY_RING: z
       .string()
@@ -121,6 +131,13 @@ export const envSchema = z
         ctx.addIssue({ code: "custom", path: ["GCP_CREDENTIALS_JSON_BASE64"], message: "must be base64-encoded JSON" });
       }
     }
+    if (env.SIGNER_PROVIDER === "server-encrypted") {
+      if (!env.SERVER_SIGNER_MASTER_KEY) {
+        ctx.addIssue({ code: "custom", path: ["SERVER_SIGNER_MASTER_KEY"], message: "is required by the server-encrypted signer" });
+      } else if (env.SERVER_SIGNER_MASTER_KEY === env.DEV_SIGNER_MASTER_KEY) {
+        ctx.addIssue({ code: "custom", path: ["SERVER_SIGNER_MASTER_KEY"], message: "must differ from DEV_SIGNER_MASTER_KEY" });
+      }
+    }
     if (env.SIGNER_PROVIDER === "dev-testnet" && !env.DEV_SIGNER_MASTER_KEY) {
       ctx.addIssue({ code: "custom", path: ["DEV_SIGNER_MASTER_KEY"], message: "is required by the dev-testnet signer" });
     }
@@ -154,17 +171,54 @@ export const envSchema = z
       if (!env.USSD_WEBHOOK_SECRET) {
         ctx.addIssue({ code: "custom", path: ["USSD_WEBHOOK_SECRET"], message: "is required on mainnet" });
       }
-      if (env.PLATFORM_FUNDING_SECRET) {
+      const serverKeys = env.SIGNER_PROVIDER === "server-encrypted";
+      if (serverKeys && env.MAINNET_KEY_RISK_ACCEPTED !== MAINNET_RISK_PHRASE) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["MAINNET_KEY_RISK_ACCEPTED"],
+          message: `must be "${MAINNET_RISK_PHRASE}" to run the server-encrypted signer on mainnet (see docs/CLOSED-BETA.md)`,
+        });
+      }
+      if (serverKeys && env.REGISTRATION_ACCESS === "open") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["REGISTRATION_ACCESS"],
+          message: "must be invite_only on mainnet with the server-encrypted signer",
+        });
+      }
+      if (serverKeys) {
+        for (const key of LIMIT_KEYS) {
+          const v = env[key] ?? MAINNET_DEFAULT_LIMITS[key];
+          const cap = SERVER_SIGNER_LIMIT_CAPS[key];
+          if (v === "none" || (/^\d{1,12}(\.\d{1,7})?$/.test(v) && Number(v) > Number(cap))) {
+            ctx.addIssue({
+              code: "custom",
+              path: [key],
+              message: `must be set and at most ${cap} on mainnet with the server-encrypted signer`,
+            });
+          }
+        }
+      }
+      if (env.PLATFORM_FUNDING_SECRET && !serverKeys) {
         ctx.addIssue({
           code: "custom",
           path: ["PLATFORM_FUNDING_SECRET"],
-          message: "must not be used on mainnet: keep the funding account in Cloud KMS (GCP_KMS_PLATFORM_KEY_VERSION)",
+          message:
+            "must not be used on mainnet: keep the funding account in Cloud KMS (GCP_KMS_PLATFORM_KEY_VERSION), or use the server-encrypted signer's closed-beta setup",
         });
       }
     }
   });
 
 const LIMIT_KEYS = ["LIMIT_USDC_PER_PAYMENT", "LIMIT_USDC_DAILY", "LIMIT_XLM_PER_PAYMENT", "LIMIT_XLM_DAILY"] as const;
+
+/** Hard ceilings while wallet keys are encrypted on the server (mainnet only). */
+const SERVER_SIGNER_LIMIT_CAPS: Record<(typeof LIMIT_KEYS)[number], string> = {
+  LIMIT_USDC_PER_PAYMENT: "100",
+  LIMIT_USDC_DAILY: "500",
+  LIMIT_XLM_PER_PAYMENT: "100",
+  LIMIT_XLM_DAILY: "500",
+};
 
 /** Conservative closed-beta defaults on mainnet when a limit is not set explicitly. */
 const MAINNET_DEFAULT_LIMITS: Record<(typeof LIMIT_KEYS)[number], string> = {
@@ -177,7 +231,9 @@ const MAINNET_DEFAULT_LIMITS: Record<(typeof LIMIT_KEYS)[number], string> = {
 export interface AppConfig {
   readonly databaseUrl: string;
   readonly stellar: StellarNetworkConfig;
-  readonly signerProvider: "dev-testnet" | "gcp-kms";
+  readonly signerProvider: "dev-testnet" | "gcp-kms" | "server-encrypted";
+  /** The operator accepted the server-encrypted signer's risk on mainnet (MAINNET_KEY_RISK_ACCEPTED). */
+  readonly mainnetKeyRiskAccepted: boolean;
   readonly kms: {
     readonly keyRing: string | null;
     readonly protection: "software" | "hsm";
@@ -209,6 +265,7 @@ export interface AppSecrets {
   /** Service-account JSON for Cloud KMS; null means Application Default Credentials. */
   readonly gcpCredentialsJson: string | null;
   readonly devSignerMasterKey: Buffer | null;
+  readonly serverSignerMasterKey: Buffer | null;
   readonly ussdWebhookSecret: string | null;
 }
 
@@ -251,6 +308,7 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
         usdcIssuer: env.USDC_ISSUER,
       }),
       signerProvider: env.SIGNER_PROVIDER,
+      mainnetKeyRiskAccepted: env.MAINNET_KEY_RISK_ACCEPTED === MAINNET_RISK_PHRASE,
       kms: {
         keyRing: env.GCP_KMS_KEY_RING ?? null,
         protection: env.GCP_KMS_PROTECTION_LEVEL,
@@ -288,6 +346,7 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
         ? Buffer.from(env.GCP_CREDENTIALS_JSON_BASE64, "base64").toString("utf8")
         : null,
       devSignerMasterKey: env.DEV_SIGNER_MASTER_KEY ? Buffer.from(env.DEV_SIGNER_MASTER_KEY, "base64") : null,
+      serverSignerMasterKey: env.SERVER_SIGNER_MASTER_KEY ? Buffer.from(env.SERVER_SIGNER_MASTER_KEY, "base64") : null,
       ussdWebhookSecret: env.USSD_WEBHOOK_SECRET ?? null,
     },
   };

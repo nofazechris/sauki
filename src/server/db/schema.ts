@@ -153,17 +153,30 @@ export const auditEvents = pgTable(
   (t) => [index("audit_events_user_created_idx").on(t.userId, t.createdAt)],
 );
 
+/** Encrypted wallet key store: AES-256-GCM ciphertext only, never a plaintext key. */
+function encryptedKeyTable<N extends string>(name: N) {
+  return pgTable(name, {
+    publicKey: text("public_key").primaryKey(),
+    encryptedSecret: text("encrypted_secret").notNull(),
+    keyVersion: integer("key_version").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  });
+}
+
 /**
- * TESTNET-ONLY development signer key store. The secret column is AES-256-GCM ciphertext
- * wrapped with DEV_SIGNER_MASTER_KEY, which never lives in the database. Replace with a
- * KMS/HSM-backed signer before any mainnet use.
+ * TESTNET-ONLY development signer key store, wrapped with DEV_SIGNER_MASTER_KEY, which never
+ * lives in the database.
  */
-export const devSignerKeys = pgTable("dev_signer_keys", {
-  publicKey: text("public_key").primaryKey(),
-  encryptedSecret: text("encrypted_secret").notNull(),
-  keyVersion: integer("key_version").notNull().default(1),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+export const devSignerKeys = encryptedKeyTable("dev_signer_keys");
+
+/**
+ * Mainnet closed-beta key store for the server-encrypted signer, wrapped with
+ * SERVER_SIGNER_MASTER_KEY (a different key from the dev signer's, held only in the host's
+ * secret settings). A separate table, so Testnet and mainnet keys can never mix.
+ */
+export const serverSignerKeys = encryptedKeyTable("server_signer_keys");
+
+export type EncryptedKeyTable = typeof devSignerKeys | typeof serverSignerKeys;
 
 /**
  * Google Cloud KMS signer key index. Holds NO key material: only which KMS key version

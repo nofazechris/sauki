@@ -147,3 +147,53 @@ describe("Google Cloud KMS settings", () => {
   });
 });
 
+describe("server-encrypted signer settings (mainnet closed beta without KMS)", () => {
+  const serverKey = randomBytes(32).toString("base64");
+  const mainnet = {
+    DATABASE_URL: base.DATABASE_URL,
+    STELLAR_NETWORK: "public",
+    SIGNER_PROVIDER: "server-encrypted",
+    SERVER_SIGNER_MASTER_KEY: serverKey,
+    PLATFORM_FUNDING_SECRET: fundingSecret,
+    MAINNET_KEY_RISK_ACCEPTED: "keys-encrypted-on-server",
+    USSD_WEBHOOK_SECRET: "a-long-gateway-secret-value",
+  };
+
+  it("accepts the closed-beta setup with written risk acceptance, invite-only and default limits", () => {
+    const { config, secrets } = parseEnv(mainnet);
+    expect(config.signerProvider).toBe("server-encrypted");
+    expect(config.mainnetKeyRiskAccepted).toBe(true);
+    expect(config.access.mode).toBe("invite_only");
+    expect(config.limits.USDC).toEqual({ perPayment: "25", daily: "100" });
+    expect(config.ussd.simulatorEnabled).toBe(false);
+    expect(secrets.serverSignerMasterKey?.length).toBe(32);
+    expect(JSON.stringify(config)).not.toContain(serverKey);
+  });
+
+  it("refuses mainnet without the exact risk acceptance", () => {
+    expect(() => parseEnv({ ...mainnet, MAINNET_KEY_RISK_ACCEPTED: "" })).toThrow(/MAINNET_KEY_RISK_ACCEPTED/);
+    expect(() => parseEnv({ ...mainnet, MAINNET_KEY_RISK_ACCEPTED: "yes" })).toThrow(/MAINNET_KEY_RISK_ACCEPTED/);
+  });
+
+  it("refuses open registration, removed limits and limits above the caps on mainnet", () => {
+    expect(() => parseEnv({ ...mainnet, REGISTRATION_ACCESS: "open" })).toThrow(/REGISTRATION_ACCESS: must be invite_only/);
+    expect(() => parseEnv({ ...mainnet, LIMIT_XLM_DAILY: "none" })).toThrow(/LIMIT_XLM_DAILY: must be set and at most 500/);
+    expect(() => parseEnv({ ...mainnet, LIMIT_USDC_PER_PAYMENT: "100.0000001" })).toThrow(/LIMIT_USDC_PER_PAYMENT/);
+    expect(parseEnv({ ...mainnet, LIMIT_USDC_PER_PAYMENT: "100", LIMIT_USDC_DAILY: "500" }).config.limits.USDC).toEqual({
+      perPayment: "100",
+      daily: "500",
+    });
+  });
+
+  it("needs its own master key, different from the Testnet signer's", () => {
+    expect(() => parseEnv({ ...mainnet, SERVER_SIGNER_MASTER_KEY: "" })).toThrow(/SERVER_SIGNER_MASTER_KEY: is required/);
+    expect(() =>
+      parseEnv({ ...mainnet, STELLAR_NETWORK: "testnet", DEV_SIGNER_MASTER_KEY: serverKey }),
+    ).toThrow(/must differ from DEV_SIGNER_MASTER_KEY/);
+  });
+
+  it("still keeps the browser simulator off on mainnet", () => {
+    expect(() => parseEnv({ ...mainnet, SIMULATOR_ENABLED: "true" })).toThrow(/SIMULATOR_ENABLED/);
+  });
+});
+

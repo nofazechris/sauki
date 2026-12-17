@@ -3,11 +3,12 @@ import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder, type 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PinVerification } from "@/server/auth/pin-proof";
 import { PinService } from "@/server/auth/pin-service";
-import { devSignerKeys, wallets } from "@/server/db/schema";
+import { devSignerKeys, serverSignerKeys, wallets } from "@/server/db/schema";
 import type { AppDatabase } from "@/server/db/types";
 import { issueSigningAuthorization } from "@/server/signing/authorization";
 import { decryptSecret, encryptSecret } from "@/server/signing/crypto";
 import { DevTestnetSigner } from "@/server/signing/dev-signer";
+import { ServerEncryptedSigner } from "@/server/signing/server-encrypted-signer";
 import { EnvPlatformSigner } from "@/server/signing/platform";
 import { SigningError, type SigningAuthorization } from "@/server/signing/types";
 import { createTestDb, insertUser, TEST_PIN } from "./support/db";
@@ -254,3 +255,50 @@ describe("EnvPlatformSigner", () => {
     await expect(signer.sign(pay)).rejects.toMatchObject({ code: "policy_violation" });
   });
 });
+
+describe("ServerEncryptedSigner (mainnet closed beta without KMS)", () => {
+  let db: AppDatabase;
+  let close: () => Promise<void>;
+  const masterKey = randomBytes(32);
+
+  beforeEach(async () => {
+    ({ db, close } = await createTestDb());
+  });
+  afterEach(() => close());
+
+  it("refuses mainnet unless the operator accepted the risk", () => {
+    expect(() => new ServerEncryptedSigner(db, masterKey, "public", { mainnetRiskAccepted: false })).toThrow(
+      /MAINNET_KEY_RISK_ACCEPTED/,
+    );
+    expect(() => new ServerEncryptedSigner(db, masterKey, "public", { mainnetRiskAccepted: true })).not.toThrow();
+  });
+
+  it("keeps its keys in its own table, encrypted, and signs with the same checks", async () => {
+    const signer = new ServerEncryptedSigner(db, masterKey, "public", { mainnetRiskAccepted: true });
+    expect(signer.productionReady).toBe(false);
+    const user = await insertUser(db);
+    const pk = await signer.createKey();
+    await db.insert(wallets).values({ userId: user.id, stellarPublicKey: pk, network: "public" });
+
+    const rows = await db.select().from(serverSignerKeys);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.encryptedSecret).toMatch(/^v1\./);
+    expect(rows[0]!.encryptedSecret).not.toMatch(/S[A-Z2-7]{55}/);
+    expect(await db.select().from(devSignerKeys)).toHaveLength(0);
+
+    const tx = buildTx(pk, [Operation.changeTrust({ asset: USDC })]);
+    await signer.sign(tx, issueSigningAuthorization({ purpose: "trustline", publicKey: pk, userId: user.id, transaction: tx }));
+    expect(signedBy(tx, pk)).toBe(true);
+
+    // A payment still needs a fresh PIN proof.
+    const pay = buildTx(pk, [Operation.payment({ destination: Keypair.random().publicKey(), asset: Asset.native(), amount: "1" })]);
+    await expect(
+      signer.sign(pay, issueSigningAuthorization({ purpose: "trustline", publicKey: pk, userId: user.id, transaction: pay })),
+    ).rejects.toMatchObject({ code: "policy_violation" });
+
+    // Testnet's dev signer cannot reach mainnet keys, even with the same master key.
+    const dev = new DevTestnetSigner(db, masterKey, "testnet");
+    expect(await dev.hasKey(pk)).toBe(false);
+  });
+});
+
