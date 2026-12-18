@@ -5,8 +5,9 @@ limits small enough that a mistake costs little.
 
 Status (2026-12-17): the app is ready for a mainnet closed beta. What's left is money and
 accounts outside the code: XLM for the funding account, a live USSD short code, hosting and a
-database. Until there's a live USSD code, nobody can use mainnet: the browser demo phone stays
-off there, because it lets anyone type any number.
+database. Until there's a live USSD code, the browser demo phone can run on mainnet only behind
+a private access key (`SIMULATOR_ACCESS_KEY`), and only invited numbers can sign up, because the
+demo phone lets its user type any number. That is enough to record a real mainnet demo.
 
 ## How wallet keys are protected on mainnet
 
@@ -29,7 +30,7 @@ Because of that risk, the app refuses to start on mainnet with this signer unles
 | `MAINNET_KEY_RISK_ACCEPTED=keys-encrypted-on-server` | The operator has read this section and accepts the risk in writing |
 | Registration is invite-only | Only trusted people hold wallets |
 | Every send limit is set, at most 100 per payment and 500 per day for each asset (defaults 25 and 100) | Even a full compromise can only move small amounts |
-| The browser demo phone is off and a gateway secret is set | Only the mobile network, through the aggregator, decides which number is calling |
+| A gateway secret is set, and the browser demo phone is off or locked by `SIMULATOR_ACCESS_KEY` | The mobile network decides which number is calling; the demo phone only opens for whoever holds the key |
 
 Moving to Google Cloud KMS later ([GOOGLE-KMS.md](GOOGLE-KMS.md)) needs a small migration
 that isn't built yet: the app uses one wallet signer at a time, so beta wallets made with the

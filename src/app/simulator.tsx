@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 type Screen = { type: "CON" | "END"; message: string };
 type LogEntry = { id: number; input: string; screen: Screen; secret: boolean };
@@ -13,16 +13,60 @@ const KEYS: [string, string][] = [
 ];
 const DIAL = "+234"; // Nigeria-only launch market
 
-/** Suggested numbers for a two-person demo (test data); any valid Nigerian number works. */
-const DEMO_NUMBERS = [
-  { name: "Amina", local: "0803 123 4567", pin: "2580" },
-  { name: "Tunde", local: "0812 123 9876", pin: "7391" },
+/**
+ * Testnet demo people. Each visitor gets their own random numbers (kept in this browser), so
+ * visitors never share accounts or lock each other out. Any valid Nigerian number works.
+ */
+const DEMO_PEOPLE = [
+  { name: "Amina", pin: "2580" },
+  { name: "Tunde", pin: "7391" },
 ];
+const MOBILE_PREFIXES = ["0803", "0806", "0813", "0816", "0703", "0706", "0805", "0807", "0802", "0808", "0812"];
+const NUMBERS_KEY = "sauki-demo-numbers-v1";
+
+function randomLocalNumber(): string {
+  const prefix = MOBILE_PREFIXES[Math.floor(Math.random() * MOBILE_PREFIXES.length)];
+  const rest = Array.from(crypto.getRandomValues(new Uint8Array(7)), (b) => String(b % 10)).join("");
+  return `${prefix} ${rest.slice(0, 3)} ${rest.slice(3)}`;
+}
+
+function newDemoNumbers(): string {
+  const a = randomLocalNumber();
+  let b = randomLocalNumber();
+  while (b === a) b = randomLocalNumber();
+  const value = JSON.stringify([a, b]);
+  localStorage.setItem(NUMBERS_KEY, value);
+  window.dispatchEvent(new StorageEvent("storage", { key: NUMBERS_KEY }));
+  return value;
+}
+
+function subscribeStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+/** This browser's demo numbers, created on first visit. Empty during server rendering. */
+function useDemoNumbers(enabled: boolean): string[] {
+  const raw = useSyncExternalStore(
+    subscribeStorage,
+    () => (enabled ? (localStorage.getItem(NUMBERS_KEY) ?? newDemoNumbers()) : "[]"),
+    () => "[]",
+  );
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.every((n) => typeof n === "string") ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 const softKey =
   "min-h-11 rounded-full bg-gradient-to-b from-[#4a4c50] to-[#2b2c2f] text-[13px] font-semibold text-[#e9e9e9] transition hover:brightness-125 active:brightness-90 disabled:opacity-40";
 
-export function Simulator({ serviceCode, network }: { serviceCode: string; network: string }) {
+export function Simulator({ serviceCode, network, needsKey }: { serviceCode: string; network: string; needsKey: boolean }) {
+  const testnet = network === "testnet";
+  const demoNumbers = useDemoNumbers(testnet);
+  const [accessKey, setAccessKey] = useState("");
   const [local, setLocal] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
@@ -50,12 +94,20 @@ export function Simulator({ serviceCode, network }: { serviceCode: string; netwo
     try {
       const res = await fetch("/api/simulator", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(needsKey ? { "x-simulator-key": accessKey } : {}) },
         body: JSON.stringify({ sessionId: id, phoneNumber, input: text }),
       });
       const next: Screen = res.ok
         ? await res.json()
-        : { type: "END", message: res.status === 404 ? "Simulator is disabled on this server." : "Connection problem or invalid MMI code." };
+        : {
+            type: "END",
+            message:
+              res.status === 404
+                ? "Simulator is disabled on this server."
+                : res.status === 401
+                  ? "Wrong or missing access key."
+                  : "Connection problem or invalid MMI code.",
+          };
       // Never echo a PIN into the log: mask replies to screens that asked for one.
       const secret = /\bPIN\b/.test(screen?.message ?? "") && text !== "";
       const ref = next.message.match(/Ref: ([0-9a-f]{64})/)?.[1];
@@ -232,45 +284,87 @@ export function Simulator({ serviceCode, network }: { serviceCode: string; netwo
       <div className="flex flex-col">
         <section className="border-t-[6px] border-ink pt-5">
           <h2 className="text-2xl font-extrabold tracking-tight">Run the demo</h2>
-          <ol className="mt-4 list-decimal space-y-2 pl-5 text-mute marker:font-semibold marker:text-ink">
-            <li>Choose a person below, press the green key, then <b className="text-ink">1</b> to create an account with their PIN.</li>
-            <li>Do the same for the second person.</li>
-            <li>Choose the first person and press <b className="text-ink">Get test funds</b>.</li>
-            <li>Dial as the first person: <b className="text-ink">2</b> to log in, then <b className="text-ink">2 Send money</b> to the second person&apos;s number.</li>
-            <li>Dial as the second person and check the balance and history.</li>
-          </ol>
+          {needsKey && (
+            <label className="mt-4 block">
+              <span className="text-sm text-mute">Access key</span>
+              <input
+                type="password"
+                autoComplete="off"
+                value={accessKey}
+                onChange={(e) => setAccessKey(e.target.value)}
+                className="mt-1 block w-full max-w-sm border border-line bg-panel px-3 py-2 font-mono outline-none focus-visible:border-ink"
+              />
+            </label>
+          )}
+          {testnet ? (
+            <>
+              <p className="mt-4 text-mute">
+                No Nigerian SIM needed. The two numbers below were made just for you and stay in this browser. Everything runs on Stellar
+                Testnet, so nothing here is real money.
+              </p>
+              <ol className="mt-4 list-decimal space-y-2 pl-5 text-mute marker:font-semibold marker:text-ink">
+                <li>Choose a person below, press the green key, then <b className="text-ink">1</b> to create an account with their PIN.</li>
+                <li>Do the same for the second person.</li>
+                <li>Choose the first person and press <b className="text-ink">Get test funds</b>.</li>
+                <li>Dial as the first person: <b className="text-ink">2</b> to log in, then <b className="text-ink">2 Send money</b> to the second person&apos;s number.</li>
+                <li>Dial as the second person and check the balance and history.</li>
+              </ol>
 
-          <div className="mt-6 grid gap-px border border-line bg-line sm:grid-cols-2">
-            {DEMO_NUMBERS.map((d) => (
-              <button
-                key={d.local}
-                type="button"
-                disabled={inSession}
-                onClick={() => setLocal(d.local)}
-                className={`flex min-h-14 items-center justify-between gap-3 bg-paper px-4 py-3 text-left transition hover:bg-panel disabled:opacity-40 ${
-                  local === d.local ? "outline outline-2 -outline-offset-2 outline-signal" : ""
-                }`}
-              >
-                <span className="font-bold">{d.name}</span>
-                <span className="font-mono text-sm text-mute">
-                  {d.local} · PIN {d.pin}
-                </span>
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-mute">Test numbers and PINs for the demo only.</p>
+              <div className="mt-6 grid gap-px border border-line bg-line sm:grid-cols-2">
+                {DEMO_PEOPLE.map((p, i) => {
+                  const number = demoNumbers[i] ?? "";
+                  return (
+                    <button
+                      key={p.name}
+                      type="button"
+                      disabled={inSession || !number}
+                      onClick={() => setLocal(number)}
+                      className={`flex min-h-14 items-center justify-between gap-3 bg-paper px-4 py-3 text-left transition hover:bg-panel disabled:opacity-40 ${
+                        number && local === number ? "outline outline-2 -outline-offset-2 outline-signal" : ""
+                      }`}
+                    >
+                      <span className="font-bold">{p.name}</span>
+                      <span className="font-mono text-sm text-mute">
+                        {number || "…"} · PIN {p.pin}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-mute">
+                Test numbers and PINs for the demo only.{" "}
+                <button
+                  type="button"
+                  disabled={inSession}
+                  onClick={() => {
+                    newDemoNumbers();
+                    setLocal("");
+                  }}
+                  className="underline underline-offset-2 hover:text-ink disabled:opacity-40"
+                >
+                  Give me new numbers
+                </button>
+              </p>
 
-          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-            <button
-              type="button"
-              onClick={getTestFunds}
-              disabled={!canDial || funding.busy}
-              className="inline-flex min-h-12 items-center bg-ink px-5 font-semibold text-paper transition hover:bg-signal disabled:opacity-40"
-            >
-              {funding.busy ? "Sending…" : canDial ? `Get test funds for ${phoneNumber}` : "Get test funds"}
-            </button>
-            {funding.message && <p className="text-sm text-mute">{funding.message}</p>}
-          </div>
+              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  type="button"
+                  onClick={getTestFunds}
+                  disabled={!canDial || funding.busy}
+                  className="inline-flex min-h-12 items-center bg-ink px-5 font-semibold text-paper transition hover:bg-signal disabled:opacity-40"
+                >
+                  {funding.busy ? "Sending…" : canDial ? `Get test funds for ${phoneNumber}` : "Get test funds"}
+                </button>
+                {funding.message && <p className="text-sm text-mute">{funding.message}</p>}
+              </div>
+            </>
+          ) : (
+            <ol className="mt-4 list-decimal space-y-2 pl-5 text-mute marker:font-semibold marker:text-ink">
+              <li>Type an invited number and press the green key.</li>
+              <li>New numbers choose a PIN; existing ones choose <b className="text-ink">2</b> to log in.</li>
+              <li>Payments here are real and confirmed on the Stellar public network.</li>
+            </ol>
+          )}
         </section>
 
         {lastRef && (

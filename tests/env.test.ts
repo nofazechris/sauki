@@ -192,8 +192,17 @@ describe("server-encrypted signer settings (mainnet closed beta without KMS)", (
     ).toThrow(/must differ from DEV_SIGNER_MASTER_KEY/);
   });
 
-  it("still keeps the browser simulator off on mainnet", () => {
-    expect(() => parseEnv({ ...mainnet, SIMULATOR_ENABLED: "true" })).toThrow(/SIMULATOR_ENABLED/);
+  it("keeps the browser simulator off on mainnet unless it has a private access key", () => {
+    expect(() => parseEnv({ ...mainnet, SIMULATOR_ENABLED: "true" })).toThrow(/SIMULATOR_ENABLED: must not be true on mainnet without SIMULATOR_ACCESS_KEY/);
+    expect(() => parseEnv({ ...mainnet, SIMULATOR_ENABLED: "true", SIMULATOR_ACCESS_KEY: "short" })).toThrow(/SIMULATOR_ACCESS_KEY/);
+    const accessKey = "a-private-demo-key-0123456789";
+    const { config, secrets } = parseEnv({ ...mainnet, SIMULATOR_ENABLED: "true", SIMULATOR_ACCESS_KEY: accessKey });
+    expect(config.ussd.simulatorEnabled).toBe(true);
+    expect(secrets.simulatorAccessKey).toBe(accessKey);
+    expect(JSON.stringify(config)).not.toContain(accessKey);
+    expect(() =>
+      parseEnv({ ...mainnet, SIMULATOR_ENABLED: "true", SIMULATOR_ACCESS_KEY: accessKey, REGISTRATION_ACCESS: "open" }),
+    ).toThrow(/SIMULATOR_ENABLED: must not be true on mainnet with open registration/);
   });
 });
 

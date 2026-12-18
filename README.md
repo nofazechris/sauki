@@ -16,7 +16,7 @@ Built for **Stellar Hacks: Full Orbit 2026**.
 | **Network** | Stellar **Testnet** today, with real on-chain transactions ([verify them below](#verify-it-on-stellar)). **Mainnet closed beta** rails are built ([details](#closed-beta-on-mainnet)) |
 | **Interface** | USSD menus (work on every GSM phone), plus a browser simulator at `/demo` that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 180 automated tests |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 182 automated tests |
 
 > **Honest status.** Everything in the Testnet demo is real: real Stellar accounts, real signed
 > transactions, real Horizon confirmations. Testnet tokens have no value. The mainnet closed beta
@@ -225,7 +225,7 @@ npm test
 npm run test:testnet
 ```
 
-`npm test` runs 180 tests with no network and no database server. `npm run test:testnet` is
+`npm test` runs 182 tests with no network and no database server. `npm run test:testnet` is
 opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
 
 ### Connecting a real USSD gateway
@@ -359,8 +359,11 @@ Rules the code follows, all covered by tests:
 - **Gateway authentication.** The USSD webhook refuses all requests until a shared secret is
   configured, and then requires it.
 - **The browser simulator is a Testnet tool.** It lets you type any phone number, so it is on by
-  default only on Testnet, and the app **refuses to start on mainnet** with it turned on. On a
-  real network the phone number comes from the mobile operator.
+  default only on Testnet. The app **refuses to start on mainnet** with it turned on unless it is
+  locked behind a private access key and sign-up is invite-only, which is how the team records
+  its mainnet demo. On a real network the phone number comes from the mobile operator.
+- **Every visitor gets their own test numbers.** The Testnet demo makes two random Nigerian
+  numbers for each browser, so judges and testers never share accounts or lock each other out.
 - **Settings are checked at startup.** Error messages name the bad setting but never print its
   value.
 - **Audit log.** Registrations, logins, failed PINs, lockouts, wallet creation, trustlines,
@@ -376,7 +379,7 @@ enough that a mistake costs little. The app-side work is done and tested:
 | **Invite list** | Only listed numbers can create an account. Others hear "Sauki is in closed beta. This number is not on the invite list yet." before choosing a PIN. Existing accounts are unaffected | `REGISTRATION_ACCESS`, `BETA_INVITED_NUMBERS` |
 | **Send limits** | Per payment and per rolling 24 hours, for each account and asset. Pending payments count, failed ones don't. The check runs after the payment is recorded, so two payments sent at once can't both get under the limit | `LIMIT_USDC_PER_PAYMENT`, `LIMIT_USDC_DAILY`, `LIMIT_XLM_PER_PAYMENT`, `LIMIT_XLM_DAILY` |
 | **Mainnet defaults** | On mainnet, sign-up is invite-only and the limits are 25 per payment and 100 per day for each asset, unless set otherwise | automatic |
-| **Mainnet refusals** | The app won't start on mainnet with the Testnet signer, with the browser simulator on, or without a gateway secret | automatic |
+| **Mainnet refusals** | The app won't start on mainnet with the Testnet signer, without a gateway secret, or with the browser simulator on unless it is locked by `SIMULATOR_ACCESS_KEY` | automatic |
 | **Server-encrypted signer** (beta) | Wallet keys encrypted on the server in their own table, under their own master key. On mainnet it runs only with written risk acceptance (`MAINNET_KEY_RISK_ACCEPTED`), invite-only sign-up, and every limit set and capped at 100 per payment and 500 per day | `SIGNER_PROVIDER=server-encrypted`, `npm run setup:mainnet` |
 | **Google Cloud KMS signer** (later) | One Ed25519 key inside Google Cloud KMS for each wallet, and one for the funding account. Private keys never leave Google. All the checks above still run before KMS is asked to sign | `SIGNER_PROVIDER=gcp-kms` ([setup](docs/GOOGLE-KMS.md)) |
 | **Landing page** | On mainnet it says "Closed beta" instead of "Testnet" and hides the demo | automatic |
@@ -395,7 +398,7 @@ limits, and why moving to KMS comes before any public launch. The trade-off is e
 1. `npm run setup:mainnet`, then XLM in the new funding account (about 2 XLM plus 3 XLM per
    invited person).
 2. A live USSD short code from an aggregator, approved by MTN, Airtel, Glo and 9mobile. Until
-   then nobody can use mainnet: the browser demo phone stays off there.
+   then only the team uses mainnet, through the demo phone locked by `SIMULATOR_ACCESS_KEY`.
 3. Hosting with HTTPS, and a new Neon database for mainnet.
 4. Later, before any public launch: Google Cloud KMS ([steps](docs/GOOGLE-KMS.md)).
 5. Alerts for failed payments and a low funding balance.
@@ -433,7 +436,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **180 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **182 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -449,6 +452,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | [tests/phone.test.ts](tests/phone.test.ts) | 15 | Nigerian number formats; other countries refused |
 | [tests/registration.test.ts](tests/registration.test.ts) | 13 | Registration, duplicates, slow wallet creation, the invite list |
 | [tests/sessions-auth.test.ts](tests/sessions-auth.test.ts) | 13 | Sessions, login, nothing secret stored in a session |
+| [tests/shared-secret.test.ts](tests/shared-secret.test.ts) | 2 | Gateway secret and demo access key accept only the exact value |
 | [tests/gcp-kms-signer.test.ts](tests/gcp-kms-signer.test.ts) | 9 | The KMS signer with real Ed25519 signatures, bad KMS signatures, funding-account checks |
 | [tests/provisioning.test.ts](tests/provisioning.test.ts) | 8 | Wallet creation in one transaction, retries, audit |
 | [tests/schema.test.ts](tests/schema.test.ts) | 7 | Database constraints |
@@ -486,7 +490,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | **Working product** | [Verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
 | **Innovation** | Stellar accounts for people with no smartphone and no data: USSD menus, one Stellar account per phone number, pay by phone number, swappable signers from encrypted keys to Google Cloud KMS ([solution](#the-solution), [architecture](#architecture)) |
 | **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [180 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+| **Code quality** | Strict TypeScript, [182 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
 
 ## Project structure
 
@@ -541,7 +545,8 @@ Every setting is documented in [.env.example](.env.example). The main ones:
 | `WALLET_STARTING_BALANCE_XLM` | `3` | XLM each new wallet starts with |
 | `PIN_MAX_ATTEMPTS`, `PIN_LOCKOUT_MINUTES` | `3`, `30` | PIN lockout |
 | `USSD_WEBHOOK_SECRET` | none | Shared secret the gateway must send (required on mainnet) |
-| `SIMULATOR_ENABLED` | on for Testnet only | Browser simulator (refused on mainnet) |
+| `SIMULATOR_ENABLED` | on for Testnet only | Browser simulator (on mainnet only with an access key) |
+| `SIMULATOR_ACCESS_KEY` | none | Private key the demo page asks for; required for the simulator on mainnet |
 | `REGISTRATION_ACCESS`, `BETA_INVITED_NUMBERS` | open on Testnet, invite-only on mainnet | Closed-beta invite list |
 | `LIMIT_USDC_PER_PAYMENT`, `LIMIT_USDC_DAILY`, `LIMIT_XLM_PER_PAYMENT`, `LIMIT_XLM_DAILY` | none on Testnet; 25 and 100 on mainnet | Send limits |
 | `BACKGROUND_POLL_SECONDS` | `20` | How often deposits and pending payments are checked |

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getConfig } from "@/server/config/env";
+import { getConfig, getSimulatorAccessKey } from "@/server/config/env";
 import { SiteFooter, SiteHeader } from "../site-chrome";
 import { Simulator } from "../simulator";
 
@@ -31,7 +31,7 @@ export default function DemoPage() {
                 The server is not configured. Copy <code>.env.example</code> to <code>.env.local</code>, run <code>npm run setup:dev</code>, and restart.
               </p>
             ) : config.ussd.simulatorEnabled ? (
-              <Simulator serviceCode={config.ussd.serviceCode} network={network} />
+              <Simulator serviceCode={config.ussd.serviceCode} network={network} needsKey={getSimulatorAccessKey() !== null} />
             ) : (
               <p className="text-mute">The demo phone is turned off on this server.</p>
             )}

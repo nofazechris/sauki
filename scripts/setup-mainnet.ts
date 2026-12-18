@@ -4,7 +4,8 @@
  *   - SERVER_SIGNER_MASTER_KEY: 32 random bytes (base64), different from the Testnet key
  *   - PLATFORM_FUNDING_SECRET: a NEW mainnet keypair (not funded: send it XLM yourself)
  *   - USSD_WEBHOOK_SECRET: a random gateway secret
- *   - mainnet, server-encrypted signer, invite-only, simulator off, beta limits
+ *   - SIMULATOR_ACCESS_KEY: a private key for the demo phone (only invited numbers work)
+ *   - mainnet, server-encrypted signer, invite-only, demo phone behind its key, beta limits
  * Secrets are written to the file only and never printed. Existing values are kept, so
  * running it again just shows the funding address and its live balance.
  *
@@ -24,7 +25,7 @@ const PRESETS: [string, string][] = [
   ["STELLAR_NETWORK", "public"],
   ["SIGNER_PROVIDER", "server-encrypted"],
   ["REGISTRATION_ACCESS", "invite_only"],
-  ["SIMULATOR_ENABLED", "false"],
+  ["SIMULATOR_ENABLED", "true"],
   ["LIMIT_USDC_PER_PAYMENT", "25"],
   ["LIMIT_USDC_DAILY", "100"],
   ["LIMIT_XLM_PER_PAYMENT", "25"],
@@ -69,6 +70,10 @@ async function main() {
   if (!read(lines, "SERVER_SIGNER_MASTER_KEY")) {
     set(lines, "SERVER_SIGNER_MASTER_KEY", randomBytes(32).toString("base64"));
     console.log("Generated SERVER_SIGNER_MASTER_KEY");
+  }
+  if (!read(lines, "SIMULATOR_ACCESS_KEY")) {
+    set(lines, "SIMULATOR_ACCESS_KEY", randomBytes(18).toString("base64url"));
+    console.log("Generated SIMULATOR_ACCESS_KEY (type it on the /demo page; it is in .env.mainnet)");
   }
   if (!read(lines, "USSD_WEBHOOK_SECRET")) {
     set(lines, "USSD_WEBHOOK_SECRET", randomBytes(24).toString("base64url"));

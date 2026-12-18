@@ -84,6 +84,8 @@ export const envSchema = z
     BACKGROUND_POLL_SECONDS: intFromEnv(20, 0, 3600),
     /** Browser simulator lets anyone pick any phone number, so it defaults to on for Testnet only. */
     SIMULATOR_ENABLED: z.enum(["true", "false"]).optional(),
+    /** Private key the demo phone must send (x-simulator-key). Required to turn the simulator on mainnet. */
+    SIMULATOR_ACCESS_KEY: z.string().min(16, "must be at least 16 characters").optional(),
     /** Shared secret gateways must send (header x-ussd-secret or ?secret=). Webhooks are refused while unset. */
     USSD_WEBHOOK_SECRET: z.string().min(16, "must be at least 16 characters").optional(),
     /** Closed beta: "invite_only" lets only BETA_INVITED_NUMBERS register. Default: open on testnet, invite_only on mainnet. */
@@ -161,11 +163,20 @@ export const envSchema = z
       });
     if (env.STELLAR_NETWORK === "public") {
       // Mainnet moves real money: the safety rails below are not optional there.
-      if (env.SIMULATOR_ENABLED === "true") {
+      // The demo phone lets its user type any number, so on mainnet it needs a private access
+      // key and invite-only sign-up: only the operator can open it, only for invited numbers.
+      if (env.SIMULATOR_ENABLED === "true" && !env.SIMULATOR_ACCESS_KEY) {
         ctx.addIssue({
           code: "custom",
           path: ["SIMULATOR_ENABLED"],
-          message: "must not be true on mainnet: the browser simulator lets anyone choose any phone number",
+          message: "must not be true on mainnet without SIMULATOR_ACCESS_KEY: the browser simulator lets anyone choose any phone number",
+        });
+      }
+      if (env.SIMULATOR_ENABLED === "true" && env.REGISTRATION_ACCESS === "open") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["SIMULATOR_ENABLED"],
+          message: "must not be true on mainnet with open registration",
         });
       }
       if (!env.USSD_WEBHOOK_SECRET) {
@@ -267,6 +278,8 @@ export interface AppSecrets {
   readonly devSignerMasterKey: Buffer | null;
   readonly serverSignerMasterKey: Buffer | null;
   readonly ussdWebhookSecret: string | null;
+  /** Private key for the browser demo phone; required to use it when set. */
+  readonly simulatorAccessKey: string | null;
 }
 
 export class EnvValidationError extends Error {
@@ -348,6 +361,7 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
       devSignerMasterKey: env.DEV_SIGNER_MASTER_KEY ? Buffer.from(env.DEV_SIGNER_MASTER_KEY, "base64") : null,
       serverSignerMasterKey: env.SERVER_SIGNER_MASTER_KEY ? Buffer.from(env.SERVER_SIGNER_MASTER_KEY, "base64") : null,
       ussdWebhookSecret: env.USSD_WEBHOOK_SECRET ?? null,
+      simulatorAccessKey: env.SIMULATOR_ACCESS_KEY ?? null,
     },
   };
 }
@@ -368,4 +382,8 @@ export function getConfig(): AppConfig {
 /** The gateway webhook secret, for the USSD route only. Not part of `AppConfig`. */
 export function getUssdWebhookSecret(): string | null {
   return loadProcessEnv().secrets.ussdWebhookSecret;
+}
+
+export function getSimulatorAccessKey(): string | null {
+  return loadProcessEnv().secrets.simulatorAccessKey;
 }
