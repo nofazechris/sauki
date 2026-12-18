@@ -2,15 +2,20 @@
  * Creates .env.local from .env.example and fills in development secrets that are empty:
  *   - DEV_SIGNER_MASTER_KEY: 32 random bytes (base64)
  *   - PLATFORM_FUNDING_SECRET: a new Testnet keypair, funded with Friendbot
- * Secrets are written to .env.local only and are never printed. Existing values are kept.
+ * Secrets are written to the file only and are never printed. Existing values are kept.
  *
- *   npm run setup:dev
+ *   npm run setup:dev                    -> .env.local (this computer)
+ *   npm run setup:dev -- .env.online     -> a separate file for a hosted Testnet site
  */
 import { randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
 
-const ENV_FILE = ".env.local";
+const ENV_FILE = process.argv[2] ?? ".env.local";
+if (!/^\.env\.[a-z0-9-]+$/.test(ENV_FILE)) {
+  console.error("The file name must look like .env.something (git-ignored).");
+  process.exit(1);
+}
 const FRIENDBOT = "https://friendbot.stellar.org";
 
 function readValue(lines: string[], key: string): string {
