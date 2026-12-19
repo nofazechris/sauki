@@ -20,8 +20,8 @@ npm run dev          # start again
 
    | Person | Number | PIN |
    |---|---|---|
-   | Amina (sender) | 0803 123 4567 | 2580 |
-   | Tunde (receiver) | 0812 123 9876 | 7391 |
+   | Amina (sender) | shown on the page | 2580 |
+   | Tunde (receiver) | shown on the page | 7391 |
 
    PINs can't be repeated digits or straight runs (1111, 1234), so pick ones like these.
 
@@ -47,7 +47,7 @@ ordinary deposit on Stellar, and the app picks it up automatically."
 
 **4. Send by phone number (1:10–2:00)**
 Dial as Amina: `2` (Login) → `2580` → `1` (Check balance, show USDC) → `0` → `2` (Send money)
-→ `1` (Phone number) → `08121239876` → `1` (Yes, the registered user) → `1` (USDC) → `10` →
+→ `1` (Phone number) → Tunde's number → `1` (Yes, the registered user) → `1` (USDC) → `10` →
 `1` (Confirm) → `2580`.
 Say on the confirm screen: "Every payment shows the network fee and needs the PIN."
 On **Payment successful**: "Successful only after the Stellar network confirmed it." Click the

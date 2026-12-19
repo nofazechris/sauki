@@ -11,6 +11,11 @@ PIN, and Sauki only says "successful" once Stellar has confirmed it.
 
 Built for **Stellar Hacks: Full Orbit 2026**.
 
+### ▶ Try it now: [sauki-six.vercel.app/demo](https://sauki-six.vercel.app/demo)
+
+No wallet to connect, no sign-up and no Nigerian SIM. The page gives you your own two test phone
+numbers and free test money, and every payment is a real Stellar Testnet transaction.
+
 | | |
 |---|---|
 | **Network** | Stellar **Testnet** today, with real on-chain transactions ([verify them below](#verify-it-on-stellar)). **Mainnet closed beta** rails are built ([details](#closed-beta-on-mainnet)) |
@@ -132,8 +137,9 @@ user sees that the payment is awaiting confirmation, and the background job sett
 ## Verify it on Stellar
 
 These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
-`successful` on Horizon. The first four came from the automated live demo story
-(`npm run test:testnet`), which uses its own test USDC issuer. The last one came from clicking
+`successful` on Horizon. The last row was made on the [live site](https://sauki-six.vercel.app/demo)
+on 19 December 2026. The first four came from the automated live demo story
+(`npm run test:testnet`), which uses its own test USDC issuer. The fifth came from clicking
 through the browser demo.
 
 | What | Transaction |
@@ -143,6 +149,7 @@ through the browser demo.
 | **Payment by phone number**: 10 USDC from user A's account to user B's account | [`6fc2c269…5d74`](https://stellar.expert/explorer/testnet/tx/6fc2c269ba85548488614d71d7908d1b493efa831657d3fec0f600c20d8d5d74) |
 | **Payment to an outside Stellar address**: 1 XLM | [`3306adde…c23f`](https://stellar.expert/explorer/testnet/tx/3306adde2699b1843d027c331894b7b59b094669f1a8fb59c26ce45eea10c23f) |
 | **Browser demo payment**: 2.5 XLM between two numbers registered in `/demo` | [`f335ce2c…5950`](https://stellar.expert/explorer/testnet/tx/f335ce2c42d9509b960af8c7c8d7e81ae5e69c0118cd5955bd59c32966165950) |
+| **Live site payment**: 1.5 XLM between two numbers registered on the public demo | [`56154b49…3bf0`](https://stellar.expert/explorer/testnet/tx/56154b49a4369fe72ebe708813cca773f6506befb7dfcd45a3f9219ac44d3bf0) |
 
 Each payment's source is the **sender's own account** (for example
 `GDABJYZDKYO2MXSHTKAT7V7PY5FSKCV46HMRKK6WASOXD5NN3YCQVMUZ`), not a shared Sauki wallet. To check
@@ -195,12 +202,14 @@ npm run dev
 
 The full script for recording a video is in [docs/DEMO.md](docs/DEMO.md).
 
-1. Open `/demo`. Click **Amina** (0803 123 4567), press the green key, choose `1`, and set PIN
-   `2580`. A Stellar account is created for her number.
-2. Click **Tunde** (0812 123 9876) and register the same way with PIN `7391`.
+1. Open [the live demo](https://sauki-six.vercel.app/demo) (or `/demo` on your own copy). It shows
+   two people, Amina and Tunde, with phone numbers made just for your browser. Click **Amina**,
+   press the green key, choose `1`, then `1` Yes, and set PIN `2580`. A Stellar account is created
+   for her number.
+2. Click **Tunde** and register the same way with PIN `7391`.
 3. Choose Amina and press **Get test funds**. A separate "outside" Testnet wallet sends her real
    Testnet XLM, plus USDC bought on Stellar's Testnet DEX (Circle's test USDC).
-4. Dial as Amina: `2` login, PIN, `2` Send money, `1` To phone number, `08121239876`, `1` Yes,
+4. Dial as Amina: `2` login, PIN, `2` Send money, `1` To phone number, Tunde's number, `1` Yes,
    `1` USDC, `10`, `1` Confirm, PIN. You'll see **Payment successful** with a Stellar reference.
    Click **View on explorer** to open it on stellar.expert.
 5. Dial as Tunde: `1` Check balance shows 10 USDC. `4` Transaction history shows the payment.
