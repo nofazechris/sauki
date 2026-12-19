@@ -2,6 +2,7 @@
  * Creates .env.local from .env.example and fills in development secrets that are empty:
  *   - DEV_SIGNER_MASTER_KEY: 32 random bytes (base64)
  *   - PLATFORM_FUNDING_SECRET: a new Testnet keypair, funded with Friendbot
+ *   - USSD_WEBHOOK_SECRET (.env.local only): a random secret for the gateway webhook
  *   - DATABASE_URL (.env.local only): a local in-process database, so no database server is needed
  * Secrets are written to the file only and are never printed. Existing values are kept.
  *
@@ -44,6 +45,12 @@ async function main() {
     console.log("Generated DEV_SIGNER_MASTER_KEY");
   } else {
     console.log("DEV_SIGNER_MASTER_KEY already set, kept");
+  }
+
+  // Lets `npm run ussd` reach the gateway webhook on this computer.
+  if (ENV_FILE === ".env.local" && !readValue(lines, "USSD_WEBHOOK_SECRET")) {
+    setValue(lines, "USSD_WEBHOOK_SECRET", randomBytes(24).toString("hex"));
+    console.log("Generated USSD_WEBHOOK_SECRET");
   }
 
   if (!readValue(lines, "PLATFORM_FUNDING_SECRET")) {

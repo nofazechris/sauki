@@ -1,5 +1,7 @@
 # Sauki
 
+[![Checks](https://github.com/nofazechris/sauki/actions/workflows/checks.yml/badge.svg)](https://github.com/nofazechris/sauki/actions/workflows/checks.yml)
+
 **Digital dollars on any phone in Nigeria. No app, no data, no smartphone.**
 
 Sauki lets anyone with a basic mobile phone hold and send **USDC** and **XLM** on the **Stellar**
@@ -22,7 +24,7 @@ numbers and free test money, and every payment is a real Stellar Testnet transac
 | **Network** | Stellar **Testnet** today, with real on-chain transactions ([verify them below](#verify-it-on-stellar)). **Mainnet closed beta** rails are built ([details](#closed-beta-on-mainnet)) |
 | **Interface** | USSD menus (work on every GSM phone), plus a browser simulator at `/demo` that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 185 automated tests |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 187 automated tests, run by GitHub on every push |
 
 > **Honest status.** Everything in the Testnet demo is real: real Stellar accounts, real signed
 > transactions, real Horizon confirmations. Testnet tokens have no value. The mainnet closed beta
@@ -79,6 +81,22 @@ Every setting is listed in the [configuration reference](#configuration-referenc
 
 `npm run demo:reset` wipes the local demo database (it refuses to touch a Neon database).
 
+### Dial without the browser
+
+The demo phone is only one way in. `npm run ussd` is a phone in your terminal that calls the same
+webhook a mobile network's USSD gateway would call (`POST /api/ussd/form`, with a shared secret).
+With the app running, open a second terminal:
+
+```bash
+npm run ussd
+```
+
+Type each reply and press Enter. To dial as someone else, or to send the replies in one go:
+
+```bash
+npm run ussd -- 08121239876 1 1 7391 7391
+```
+
 ### Checks
 
 ```bash
@@ -97,7 +115,7 @@ npm test
 npm run test:testnet
 ```
 
-`npm test` runs 185 tests with no network and no database server. `npm run test:testnet` is
+`npm test` runs 187 tests with no network and no database server. `npm run test:testnet` is
 opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
 
 ---
@@ -108,21 +126,22 @@ opt-in: it creates real Testnet wallets and runs the whole demo story, printing 
 2. [The problem](#the-problem)
 3. [The solution](#the-solution)
 4. [Why Stellar](#why-stellar)
-5. [How it works for a user](#how-it-works-for-a-user)
-6. [Verify it on Stellar](#verify-it-on-stellar)
-7. [Architecture](#architecture)
-8. [How a payment works](#how-a-payment-works)
-9. [Security model](#security-model)
-10. [Closed beta on mainnet](#closed-beta-on-mainnet)
-11. [Market: why Nigeria first](#market-why-nigeria-first)
-12. [Code quality and tests](#code-quality-and-tests)
-13. [What is real and what is not](#what-is-real-and-what-is-not)
-14. [Roadmap](#roadmap)
-15. [Judging criteria map](#judging-criteria-map)
-16. [Hosting and a real gateway](#hosting-and-a-real-gateway)
-17. [Project structure](#project-structure)
-18. [Configuration reference](#configuration-reference)
-19. [Licence](#licence)
+5. [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds)
+6. [How it works for a user](#how-it-works-for-a-user)
+7. [Verify it on Stellar](#verify-it-on-stellar)
+8. [Architecture](#architecture)
+9. [How a payment works](#how-a-payment-works)
+10. [Security model](#security-model)
+11. [Closed beta on mainnet](#closed-beta-on-mainnet)
+12. [Market: why Nigeria first](#market-why-nigeria-first)
+13. [Code quality and tests](#code-quality-and-tests)
+14. [What is real and what is not](#what-is-real-and-what-is-not)
+15. [Roadmap](#roadmap)
+16. [Judging criteria map](#judging-criteria-map)
+17. [Hosting and a real gateway](#hosting-and-a-real-gateway)
+18. [Project structure](#project-structure)
+19. [Configuration reference](#configuration-reference)
+20. [Licence](#licence)
 
 ---
 
@@ -167,6 +186,28 @@ Sauki puts a Stellar wallet behind a USSD menu.
 | People want dollars, not volatile coins | **Circle's USDC** is issued natively on Stellar |
 | Each user needs their own wallet | Accounts are cheap to open: Sauki opens each with 2 to 3 XLM, which covers the reserves and the USDC trustline |
 | Later: cash in and cash out in naira | Stellar's **anchor** network (SEP-24) is the standard route; see the [roadmap](#roadmap) |
+
+## What already exists, and what Sauki adds
+
+Sauki is not the first crypto service over USSD, and not the first on Stellar.
+
+| Service | What its own pages say |
+|---|---|
+| [Machankura](https://8333.mobi/) | Bitcoin over Lightning, sent to a phone number. USSD codes in several African countries, including Nigeria |
+| [Kotani Pay](https://kotanipay.com/) | Blockchain wallets and cash-out over USSD for basic phones. Its [Stellar Community Fund page](https://communityfund.stellar.org/submissions/rec9ylKAGxTVT4Lex) describes a short-code wallet on Stellar |
+| [Stax](https://stellar.org/press/fintech-stax-gets-additional-backing-from-stellar-development-foundation-to-build-affordable-borderless-payment-solution-in-africa) | An Android app that runs USSD codes for you, with a USDC wallet on Stellar planned in 2022 |
+
+What Sauki brings together, all of it checkable in this repository:
+
+- **A dollar balance you can look up.** Each phone number has its own Stellar account holding
+  Circle's USDC. Anyone can check a balance or payment on a public explorer, not only in Sauki.
+- **The final answer in the same session.** Stellar settles in about 5 seconds, so the caller hears
+  "successful" only after the ledger confirms it, before the USSD session ends.
+- **Signing designed for USSD.** The network can repeat a request or drop a call halfway. Every
+  payment needs a fresh PIN proof and a single-use approval tied to one exact transaction, so a
+  repeated request can't pay twice.
+- **Open source, and one command to run.** Any team or aggregator can read it, test it and connect
+  its own short code.
 
 ## How it works for a user
 
@@ -398,7 +439,7 @@ The form is public, so leave your phone number out; we'll reply there when the b
 
 ### What's left before real money
 
-1. `npm run setup:mainnet`, then XLM in the new funding account (about 2 XLM plus 2 XLM per
+1. `npm run setup:mainnet` and `npm run check:mainnet`, then XLM in the new funding account (about 2 XLM plus 2 XLM per
    invited person).
 2. A live USSD short code from an aggregator, approved by MTN, Airtel, Glo and 9mobile. Until
    then only the team uses mainnet, through the demo phone locked by `SIMULATOR_ACCESS_KEY`.
@@ -431,6 +472,14 @@ falling naira; and people with feature phones or no data (basic phones are the m
 (Africa's largest crypto market) meet in one country. Ghana, Kenya and South Africa use USSD too;
 adding a country is a small change in [src/server/phone/countries.ts](src/server/phone/countries.ts).
 
+**What it costs:**
+
+| Cost | Amount | Who pays |
+|---|---|---|
+| Sending a payment | 0.00001 XLM, less than ₦0.01 | The sender, on Stellar |
+| A USSD session | About ₦6.98, the rate set for bank USSD | The caller's airtime, if networks apply that rate |
+| Opening a wallet | 2 to 3 XLM, about ₦330 to ₦500 in December 2026 | Sauki. Most of it stays in the user's account as Stellar's reserve |
+
 **Known risks:** USSD session fees (₦6.98 per banking session, now charged to airtime), getting a
 short code approved for a crypto service, Nigeria's digital-asset rules, SIM-swap fraud (PINs and
 lockouts help), and cash in / cash out, which is out of scope for this MVP. All are covered with
@@ -439,7 +488,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **185 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **187 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -455,6 +504,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | [tests/phone.test.ts](tests/phone.test.ts) | 15 | Nigerian number formats; other countries refused |
 | [tests/registration.test.ts](tests/registration.test.ts) | 14 | Registration, duplicates, slow wallet creation, the invite list |
 | [tests/sessions-auth.test.ts](tests/sessions-auth.test.ts) | 13 | Sessions, login, nothing secret stored in a session |
+| [tests/gateway-route.test.ts](tests/gateway-route.test.ts) | 2 | The gateway webhook refuses callers without the secret, unknown providers and incomplete requests |
 | [tests/shared-secret.test.ts](tests/shared-secret.test.ts) | 2 | Gateway secret and demo access key accept only the exact value |
 | [tests/gcp-kms-signer.test.ts](tests/gcp-kms-signer.test.ts) | 9 | The KMS signer with real Ed25519 signatures, bad KMS signatures, funding-account checks |
 | [tests/provisioning.test.ts](tests/provisioning.test.ts) | 10 | Wallet creation in one transaction, retries, simultaneous sign-ups, audit |
@@ -490,10 +540,10 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 
 | Criterion | Where to look |
 |---|---|
-| **Working product** | [Verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
-| **Innovation** | Stellar accounts for people with no smartphone and no data: USSD menus, one Stellar account per phone number, pay by phone number, swappable signers from encrypted keys to Google Cloud KMS ([solution](#the-solution), [architecture](#architecture)) |
-| **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [185 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+| **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
+| **Innovation** | [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds): a checkable Stellar account per phone number, the confirmed result in the same USSD session, single-use signing approvals |
+| **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, what it costs, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
+| **Code quality** | Strict TypeScript, [187 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
 
 ## Hosting and a real gateway
 
@@ -538,7 +588,7 @@ src/
     audit/                  Audit log
     jobs.ts                 Background job (deposits, pending payments, old sessions)
 drizzle/                    SQL migrations
-scripts/                    setup:dev, setup:mainnet, db:migrate, demo:reset, kms:address
+scripts/                    ussd (terminal phone), setup:dev, setup:mainnet, check:mainnet, db:migrate, demo:reset, kms:address
 tests/                      Unit and database tests, plus opt-in live tests
 docs/                       Market research, demo script, closed beta, Google KMS, build plan
 ```
