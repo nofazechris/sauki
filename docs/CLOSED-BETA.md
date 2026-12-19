@@ -61,7 +61,7 @@ run side by side for a while) before the switch.
    funding account and a gateway secret, and prints the funding account's public address.
    It never prints a secret.
 2. **Fund the funding account.** Send XLM to that address from an exchange or wallet: about
-   2 XLM for its own reserve and fees, plus 3 XLM for each person you invite. Run
+   2 XLM for its own reserve and fees, plus 2 XLM for each person you invite. Run
    `npm run setup:mainnet` again to see the live balance.
 3. **Accept the risk.** After reading the section above, set
    `MAINNET_KEY_RISK_ACCEPTED=keys-encrypted-on-server` in `.env.mainnet`.

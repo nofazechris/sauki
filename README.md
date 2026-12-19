@@ -165,7 +165,7 @@ Sauki puts a Stellar wallet behind a USSD menu.
 | Small payments must be cheap | Each payment normally costs **0.00001 XLM** in network fees (100 stroops, a tiny fraction of a cent). When Stellar is busy Sauki offers up to 0.005 XLM so the payment still goes through |
 | USSD sessions last about 3 minutes | Transactions **settle in about 5 seconds**, so the user sees the result in the same session |
 | People want dollars, not volatile coins | **Circle's USDC** is issued natively on Stellar |
-| Each user needs their own wallet | Accounts are cheap to open: Sauki opens each with 3 XLM, which covers the reserves and the USDC trustline |
+| Each user needs their own wallet | Accounts are cheap to open: Sauki opens each with 2 to 3 XLM, which covers the reserves and the USDC trustline |
 | Later: cash in and cash out in naira | Stellar's **anchor** network (SEP-24) is the standard route; see the [roadmap](#roadmap) |
 
 ## How it works for a user
@@ -398,7 +398,7 @@ The form is public, so leave your phone number out; we'll reply there when the b
 
 ### What's left before real money
 
-1. `npm run setup:mainnet`, then XLM in the new funding account (about 2 XLM plus 3 XLM per
+1. `npm run setup:mainnet`, then XLM in the new funding account (about 2 XLM plus 2 XLM per
    invited person).
 2. A live USSD short code from an aggregator, approved by MTN, Airtel, Glo and 9mobile. Until
    then only the team uses mainnet, through the demo phone locked by `SIMULATOR_ACCESS_KEY`.

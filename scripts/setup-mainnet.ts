@@ -30,7 +30,7 @@ const PRESETS: [string, string][] = [
   ["LIMIT_USDC_DAILY", "100"],
   ["LIMIT_XLM_PER_PAYMENT", "25"],
   ["LIMIT_XLM_DAILY", "100"],
-  ["WALLET_STARTING_BALANCE_XLM", "3"],
+  ["WALLET_STARTING_BALANCE_XLM", "2"],
   // The browser demo phone has no gateway timeout, so it can wait for a slow wallet.
   ["USSD_WALLET_WAIT_MS", "25000"],
 ];
@@ -105,7 +105,7 @@ async function main() {
   console.log(`  Balance: ${await balanceOf(funding)}`);
   console.log(
     "\nSend it XLM from an exchange or wallet: about 2 XLM for its own reserve and fees,",
-    "\nplus 3 XLM for each person you invite. Secrets are in .env.mainnet only (git-ignored).",
+    "\nplus 2 XLM for each person you invite. Secrets are in .env.mainnet only (git-ignored).",
   );
 }
 
