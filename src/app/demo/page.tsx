@@ -24,6 +24,7 @@ export default function DemoPage() {
           <p className="mt-3 max-w-[64ch] text-mute">
             This phone talks to the same backend a mobile network would. Every account, balance and payment is real Stellar {network}{" "}
             activity. On a real network the number comes from the SIM; here you choose it, so this page is a test tool.
+            The code below works on this phone only, not on your own phone yet.
           </p>
           <div className="mt-8">
             {!config ? (
