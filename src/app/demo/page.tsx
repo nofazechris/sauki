@@ -22,14 +22,15 @@ export default function DemoPage() {
         <div className="mx-auto max-w-[1240px]">
           <h1 className="text-[clamp(2rem,4vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">Dial it in your browser</h1>
           <p className="mt-3 max-w-[64ch] text-mute">
-            This phone talks to the same backend a mobile network would. Every account, balance and payment is real Stellar{" "}
-            {network === "public" ? "mainnet activity, with real money." : "Testnet activity."} On a real network the number comes from the SIM; here you choose it, so this page is a test tool.
-            The code below works on this phone only, not on your own phone yet.
+            {network === "public"
+              ? "Every account and payment here is real Stellar mainnet activity, with real money."
+              : "Every account and payment here is a real Stellar Testnet record, made with test money."}{" "}
+            On a real network your number comes from the SIM. Here you choose it, and the code works on this page only for now.
           </p>
           <div className="mt-8">
             {!config ? (
               <p className="border-l-4 border-signal bg-panel p-4">
-                The server is not configured. Copy <code>.env.example</code> to <code>.env.local</code>, run <code>npm run setup:dev</code>, and restart.
+                The server is not configured. Stop it and run <code>npm run demo</code>, which creates the settings and starts again.
               </p>
             ) : config.ussd.simulatorEnabled ? (
               <Simulator serviceCode={config.ussd.serviceCode} network={network} needsKey={getSimulatorAccessKey() !== null} />

@@ -1,0 +1,38 @@
+name: Request a closed beta invite
+description: Ask to join Sauki's mainnet closed beta when it opens
+title: "Beta invite request"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The mainnet closed beta is **not open yet**. Requests here form the waiting list.
+        You can use the [Testnet demo](https://sauki-six.vercel.app/demo) today, without an invite.
+
+        **This form is public.** Don't write your phone number, PIN or any private key. If you're
+        invited, we'll reply here first. Sauki will never ask for your PIN or a private key.
+  - type: dropdown
+    id: line
+    attributes:
+      label: Do you have a Nigerian (+234) phone line?
+      options:
+        - "Yes"
+        - "No"
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Which network?
+      options:
+        - MTN
+        - Airtel
+        - Glo
+        - 9mobile
+        - Other or not sure
+  - type: textarea
+    id: use
+    attributes:
+      label: What would you use Sauki for?
+      placeholder: For example, saving in dollars or sending money to family
+    validations:
+      required: true

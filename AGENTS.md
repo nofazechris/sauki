@@ -15,3 +15,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## How to run Sauki
+
+Needs Node.js 22.12 or newer and an internet connection (it uses Stellar Testnet). No database
+server, account or secret is needed.
+
+```bash
+npm install
+npm run demo
+```
+
+`npm run demo` creates `.env.local` with fresh Testnet keys and starts the app. Open
+http://localhost:3000/demo. Checks: `npm run typecheck`, `npm run lint`, `npm test`.
+See [README.md](README.md#how-to-run) for a walkthrough.

@@ -7,7 +7,7 @@ import { issueSigningAuthorization } from "@/server/signing/authorization";
 import type { PlatformSigner, WalletSigner } from "@/server/signing/types";
 import { StellarError } from "@/server/stellar/errors";
 import { confirmTransaction, type AccountSnapshot, type StellarGateway, type SubmitResult } from "@/server/stellar/gateway";
-import { MAX_FEE_PER_OPERATION, toStellarAsset } from "@/server/stellar/network";
+import { MAX_FEE_PER_OPERATION, toStellarAsset, transactionHashHex } from "@/server/stellar/network";
 
 export interface ProvisioningDeps {
   readonly db: AppDatabase;
@@ -20,6 +20,8 @@ export interface ProvisioningDeps {
   readonly confirm?: typeof confirmTransaction;
   /** Wait between retries after a sequence-number collision. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** How often to check whether a waiting sign-up lost its sequence number to another one. */
+  readonly overtakenCheckMs?: number;
 }
 
 export type ProvisioningResult =
@@ -27,7 +29,7 @@ export type ProvisioningResult =
   | { readonly status: "pending"; readonly wallet: Wallet; readonly transactionHash: string }
   | { readonly status: "failed"; readonly wallet: Wallet; readonly reason: string };
 
-const MAX_SEQUENCE_RETRIES = 4;
+const MAX_SEQUENCE_RETRIES = 8;
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 function isSequenceCollision(r: SubmitResult): boolean {
@@ -162,7 +164,48 @@ export class WalletProvisioningService {
       tx,
       issueSigningAuthorization({ purpose: "provisioning", publicKey: wallet.stellarPublicKey, userId, transaction: tx }),
     );
-    return { tx, submitted: await this.deps.gateway.submitTransaction(tx) };
+    return { tx, submitted: await this.submitUnlessOvertaken(tx) };
+  }
+
+  /**
+   * Submits a platform transaction without waiting on one that can no longer succeed. When two
+   * sign-ups use the same sequence number, Horizon doesn't reject the loser: it holds the request
+   * for about 30 seconds and answers 504. So while waiting, watch the platform account. Once its
+   * sequence number has passed ours and our transaction isn't on the ledger, report a collision.
+   * If a lagging Horizon server ever made this wrong, the retry is still safe: creating the same
+   * account twice fails, and provisionWallet then finds the existing one.
+   */
+  private async submitUnlessOvertaken(tx: Transaction): Promise<SubmitResult> {
+    const { gateway, platformSigner } = this.deps;
+    const interval = this.deps.overtakenCheckMs ?? 1500;
+    const hash = transactionHashHex(tx);
+    let answered = false;
+    const submission = gateway.submitTransaction(tx).finally(() => {
+      answered = true;
+    });
+    const watch = async (): Promise<SubmitResult> => {
+      let missing = 0;
+      while (!answered) {
+        await defaultSleep(interval);
+        if (answered) break;
+        try {
+          const account = await gateway.loadAccount(platformSigner.publicKey);
+          if (BigInt(account.sequenceNumber()) < BigInt(tx.sequence)) continue;
+          const found = await gateway.getTransaction(hash);
+          if (found.status === "successful") return { status: "successful", hash, ledger: found.ledger };
+          if (found.status === "failed") {
+            return { status: "failed", hash, error: new StellarError("unknown", "Provisioning transaction failed on-chain") };
+          }
+          if (++missing < 2) continue; // look twice, in case one Horizon server is behind
+          const codes = { transaction: "tx_bad_seq" };
+          return { status: "failed", hash, error: new StellarError("bad_sequence", "Another sign-up used this sequence number", codes) };
+        } catch {
+          // Horizon is unreachable right now: keep waiting for the submission itself.
+        }
+      }
+      return submission;
+    };
+    return Promise.race([submission, watch()]);
   }
 
   private async buildProvisioningTx(userPublicKey: string, createAccount: boolean): Promise<Transaction> {

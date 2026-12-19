@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getConfig } from "@/server/config/env";
 import { FeaturePhone } from "./feature-phone";
-import { SiteFooter, SiteHeader } from "./site-chrome";
+import { INVITE_URL, SiteFooter, SiteHeader } from "./site-chrome";
 
 export const dynamic = "force-dynamic";
 
@@ -202,7 +202,7 @@ export default function Home() {
         {/* Why USSD */}
         <section id="why" className="mx-auto max-w-[1240px] border-t-[6px] border-ink py-12">
           <h2 className="max-w-[24ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-            Nigeria already pays by USSD. Most people still can&apos;t use mobile data.
+            Nigerians already know USSD. Millions still don&apos;t use mobile internet.
           </h2>
           <div className="mt-10">
             {FIGURES.map((f) => (
@@ -263,6 +263,15 @@ export default function Home() {
                   ? "The app is built and tested for it. Before we invite anyone, we still need the live USSD code, separate hosting and a funded account."
                   : "Invitations go out in small groups while we test with real payments."}
               </p>
+              <a
+                href={INVITE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-5 inline-flex min-h-12 items-center border-2 border-ink px-6 font-semibold transition hover:bg-ink hover:text-paper"
+              >
+                Request an invite ↗
+              </a>
+              <p className="mt-3 text-sm text-mute">Opens a short form on GitHub. Don&apos;t post your phone number there.</p>
             </Access>
           </div>
         </section>

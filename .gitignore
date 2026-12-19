@@ -22,3 +22,6 @@ npm-debug.log*
 # local test databases
 /.pglite/
 /coverage/
+
+# Raw demo video clips
+/video/

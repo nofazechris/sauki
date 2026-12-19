@@ -63,6 +63,9 @@ function useDemoNumbers(enabled: boolean): string[] {
 const softKey =
   "min-h-11 rounded-full bg-gradient-to-b from-[#4a4c50] to-[#2b2c2f] text-[13px] font-semibold text-[#e9e9e9] transition hover:brightness-125 active:brightness-90 disabled:opacity-40";
 
+/** On touch screens, focusing a field would open the keyboard over the demo phone's own keys. */
+const hasKeyboard = () => window.matchMedia("(pointer: fine)").matches;
+
 export function Simulator({ serviceCode, network, needsKey }: { serviceCode: string; network: string; needsKey: boolean }) {
   const testnet = network === "testnet";
   const demoNumbers = useDemoNumbers(testnet);
@@ -86,7 +89,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
   const inSession = screen !== null;
 
   useEffect(() => {
-    if (screen?.type === "CON" && !busy) replyRef.current?.focus();
+    if (screen?.type === "CON" && !busy && hasKeyboard()) replyRef.current?.focus();
   }, [screen, busy]);
 
   async function send(id: string, text: string) {
@@ -140,7 +143,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
     setSessionId(null);
     setScreen(null);
     setInput("");
-    numberRef.current?.focus();
+    if (hasKeyboard()) numberRef.current?.focus();
   }
 
   function press(key: string) {
@@ -175,9 +178,78 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
   }
 
   return (
-    <div className="grid items-start gap-x-14 gap-y-10 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
+    <div className="grid items-start gap-x-14 gap-y-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:gap-y-8">
+      {/* Who is dialling. First on phones, so the buttons sit right above the demo phone. */}
+      {(testnet || needsKey) && (
+        <section className="border-t-[6px] border-ink pt-5 lg:col-start-2">
+          <h2 className="text-2xl font-extrabold tracking-tight">{testnet ? "Choose who is dialling" : "Unlock the phone"}</h2>
+          {needsKey && (
+            <label className="mt-4 block">
+              <span className="text-sm text-mute">Access key</span>
+              <input
+                type="password"
+                autoComplete="off"
+                value={accessKey}
+                onChange={(e) => setAccessKey(e.target.value)}
+                className="mt-1 block w-full max-w-sm border border-line bg-panel px-3 py-2 font-mono outline-none focus-visible:border-ink"
+              />
+            </label>
+          )}
+          {testnet && (
+            <>
+              <div className="mt-4 grid grid-cols-2 gap-px border border-line bg-line">
+                {DEMO_PEOPLE.map((p, i) => {
+                  const number = demoNumbers[i] ?? "";
+                  return (
+                    <button
+                      key={p.name}
+                      type="button"
+                      disabled={inSession || !number}
+                      onClick={() => setLocal(number)}
+                      className={`min-h-14 bg-paper px-4 py-3 text-left transition hover:bg-panel disabled:opacity-40 ${
+                        number && local === number ? "outline outline-2 -outline-offset-2 outline-signal" : ""
+                      }`}
+                    >
+                      <span className="block font-bold">{p.name}</span>
+                      <span className="block font-mono text-sm text-mute">{number || "…"}</span>
+                      <span className="block font-mono text-sm text-mute">PIN {p.pin}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-mute">
+                Test numbers and PINs for the demo only.{" "}
+                <button
+                  type="button"
+                  disabled={inSession}
+                  onClick={() => {
+                    newDemoNumbers();
+                    setLocal("");
+                  }}
+                  className="underline underline-offset-2 hover:text-ink disabled:opacity-40"
+                >
+                  Give me new numbers
+                </button>
+              </p>
+
+              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <button
+                  type="button"
+                  onClick={getTestFunds}
+                  disabled={!canDial || funding.busy}
+                  className="inline-flex min-h-12 items-center bg-ink px-5 font-semibold text-paper transition hover:bg-signal disabled:opacity-40"
+                >
+                  {funding.busy ? "Sending…" : canDial ? `Get test funds for ${phoneNumber}` : "Get test funds"}
+                </button>
+                {funding.message && <p className="text-sm text-mute">{funding.message}</p>}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       {/* Phone */}
-      <div className="mx-auto w-full max-w-[340px]">
+      <div className="mx-auto w-full max-w-[340px] lg:col-start-1 lg:row-span-4 lg:row-start-1">
         <div className="relative rounded-[3rem] bg-gradient-to-r from-[#3a3c3f] to-[#17181a] p-5 pb-6 shadow-[inset_4px_0_0_rgb(255_255_255/0.08),inset_-14px_0_0_rgb(0_0_0/0.35),0_30px_40px_-20px_rgb(0_0_0/0.45)]">
           <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-[#0a0a0b]" />
 
@@ -280,83 +352,39 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
         </div>
       </div>
 
-      {/* Guide, payment link and session log */}
-      <div className="flex flex-col">
+      {lastRef && (
+        <a
+          href={`https://stellar.expert/explorer/${explorer}/tx/${lastRef}`}
+          target="_blank"
+          rel="noreferrer"
+          className="flex flex-wrap items-center justify-between gap-3 bg-signal px-5 py-4 text-white transition hover:bg-ink hover:text-paper lg:col-start-2"
+        >
+          <span>
+            <span className="block font-bold">Payment confirmed on Stellar</span>
+            <span className="font-mono text-sm opacity-85">{lastRef.slice(0, 24)}…</span>
+          </span>
+          <span className="font-semibold">View on explorer ↗</span>
+        </a>
+      )}
+
+      {/* Guide and session log */}
+      <div className="flex flex-col lg:col-start-2">
         <section className="border-t-[6px] border-ink pt-5">
           <h2 className="text-2xl font-extrabold tracking-tight">Run the demo</h2>
-          {needsKey && (
-            <label className="mt-4 block">
-              <span className="text-sm text-mute">Access key</span>
-              <input
-                type="password"
-                autoComplete="off"
-                value={accessKey}
-                onChange={(e) => setAccessKey(e.target.value)}
-                className="mt-1 block w-full max-w-sm border border-line bg-panel px-3 py-2 font-mono outline-none focus-visible:border-ink"
-              />
-            </label>
-          )}
           {testnet ? (
             <>
               <p className="mt-4 text-mute">
-                No Nigerian SIM needed. The two numbers below were made just for you and stay in this browser. Everything runs on Stellar
+                No Nigerian SIM needed. The two phone numbers were made just for you and stay in this browser. Everything runs on Stellar
                 Testnet, so nothing here is real money.
               </p>
               <ol className="mt-4 list-decimal space-y-2 pl-5 text-mute marker:font-semibold marker:text-ink">
-                <li>Choose a person below, press the green key, then <b className="text-ink">1</b> to create an account with their PIN.</li>
+                <li>Choose a person, press the green key, then <b className="text-ink">1</b> to create an account with their PIN.</li>
                 <li>Do the same for the second person.</li>
                 <li>Choose the first person and press <b className="text-ink">Get test funds</b>.</li>
                 <li>Dial as the first person: <b className="text-ink">2</b> to log in, then <b className="text-ink">2 Send money</b> to the second person&apos;s number.</li>
                 <li>Dial as the second person and check the balance and history.</li>
               </ol>
 
-              <div className="mt-6 grid gap-px border border-line bg-line sm:grid-cols-2">
-                {DEMO_PEOPLE.map((p, i) => {
-                  const number = demoNumbers[i] ?? "";
-                  return (
-                    <button
-                      key={p.name}
-                      type="button"
-                      disabled={inSession || !number}
-                      onClick={() => setLocal(number)}
-                      className={`flex min-h-14 items-center justify-between gap-3 bg-paper px-4 py-3 text-left transition hover:bg-panel disabled:opacity-40 ${
-                        number && local === number ? "outline outline-2 -outline-offset-2 outline-signal" : ""
-                      }`}
-                    >
-                      <span className="font-bold">{p.name}</span>
-                      <span className="font-mono text-sm text-mute">
-                        {number || "…"} · PIN {p.pin}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <p className="mt-2 text-xs text-mute">
-                Test numbers and PINs for the demo only.{" "}
-                <button
-                  type="button"
-                  disabled={inSession}
-                  onClick={() => {
-                    newDemoNumbers();
-                    setLocal("");
-                  }}
-                  className="underline underline-offset-2 hover:text-ink disabled:opacity-40"
-                >
-                  Give me new numbers
-                </button>
-              </p>
-
-              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <button
-                  type="button"
-                  onClick={getTestFunds}
-                  disabled={!canDial || funding.busy}
-                  className="inline-flex min-h-12 items-center bg-ink px-5 font-semibold text-paper transition hover:bg-signal disabled:opacity-40"
-                >
-                  {funding.busy ? "Sending…" : canDial ? `Get test funds for ${phoneNumber}` : "Get test funds"}
-                </button>
-                {funding.message && <p className="text-sm text-mute">{funding.message}</p>}
-              </div>
             </>
           ) : (
             <ol className="mt-4 list-decimal space-y-2 pl-5 text-mute marker:font-semibold marker:text-ink">
@@ -366,21 +394,6 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
             </ol>
           )}
         </section>
-
-        {lastRef && (
-          <a
-            href={`https://stellar.expert/explorer/${explorer}/tx/${lastRef}`}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-8 flex flex-wrap items-center justify-between gap-3 bg-signal px-5 py-4 text-white transition hover:bg-ink"
-          >
-            <span>
-              <span className="block font-bold">Payment confirmed on Stellar</span>
-              <span className="font-mono text-sm opacity-85">{lastRef.slice(0, 24)}…</span>
-            </span>
-            <span className="font-semibold">View on explorer ↗</span>
-          </a>
-        )}
 
         <section className="mt-8 border-t-[6px] border-ink pt-5">
           <h2 className="text-2xl font-extrabold tracking-tight">Session log</h2>

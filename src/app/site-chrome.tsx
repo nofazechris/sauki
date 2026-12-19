@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 export const REPO_URL = "https://github.com/nofazechris/sauki";
+export const INVITE_URL = `${REPO_URL}/issues/new?template=beta-invite.yml`;
 
 /** Same order as the sections on the landing page. */
 const NAV = [

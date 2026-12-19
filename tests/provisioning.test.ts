@@ -136,6 +136,32 @@ describe("WalletProvisioningService", () => {
     expect(gateway.submitted.length).toBeGreaterThan(3); // the collision really happened
   });
 
+  it("retries quickly when Horizon holds a colliding sign-up instead of rejecting it", async () => {
+    const people = await Promise.all(["+2348030000021", "+2348030000022", "+2348030000023"].map((p) => insertUser(db, p)));
+    const submit = gateway.submitTransaction.bind(gateway);
+    gateway.submitTransaction = async (tx) => {
+      await new Promise((r) => setTimeout(r, 10));
+      const result = await submit(tx);
+      if (result.status !== "failed") return result;
+      // Real Horizon: no answer for about 30 s, then 504 (outcome unknown).
+      await new Promise((r) => setTimeout(r, 30_000).unref());
+      return { status: "pending", hash: result.hash };
+    };
+    const impatient = new WalletProvisioningService({
+      db,
+      gateway,
+      walletSigner: new DevTestnetSigner(db, randomBytes(32), "testnet"),
+      platformSigner: new EnvPlatformSigner(platformKp.secret()),
+      startingBalanceXlm: "3",
+      sleep: () => new Promise((r) => setTimeout(r, Math.random() * 20)),
+      overtakenCheckMs: 15,
+    });
+
+    const results = await Promise.all(people.map((u) => impatient.provisionWallet(u.id)));
+    expect(results.map((r) => r.status)).toEqual(["active", "active", "active"]);
+    expect(new Set(results.map((r) => r.wallet.stellarPublicKey)).size).toBe(3);
+  });
+
   it("writes audit events without secrets", async () => {
     const user = await insertUser(db);
     await service.provisionWallet(user.id);

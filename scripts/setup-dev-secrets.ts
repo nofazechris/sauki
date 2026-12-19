@@ -2,8 +2,10 @@
  * Creates .env.local from .env.example and fills in development secrets that are empty:
  *   - DEV_SIGNER_MASTER_KEY: 32 random bytes (base64)
  *   - PLATFORM_FUNDING_SECRET: a new Testnet keypair, funded with Friendbot
+ *   - DATABASE_URL (.env.local only): a local in-process database, so no database server is needed
  * Secrets are written to the file only and are never printed. Existing values are kept.
  *
+ *   npm run demo                         -> .env.local, then starts the app
  *   npm run setup:dev                    -> .env.local (this computer)
  *   npm run setup:dev -- .env.online     -> a separate file for a hosted Testnet site
  */
@@ -54,6 +56,11 @@ async function main() {
     console.log(`  https://stellar.expert/explorer/testnet/account/${kp.publicKey()}`);
   } else {
     console.log("PLATFORM_FUNDING_SECRET already set, kept");
+  }
+
+  if (ENV_FILE === ".env.local" && !readValue(lines, "DATABASE_URL")) {
+    setValue(lines, "DATABASE_URL", "pglite:.pglite");
+    console.log("Using a local database in .pglite (set DATABASE_URL in .env.local to use Neon instead)");
   }
 
   writeFileSync(ENV_FILE, lines.join("\n"), { mode: 0o600 });

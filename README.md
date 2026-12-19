@@ -9,7 +9,8 @@ PIN, and Sauki only says "successful" once Stellar has confirmed it.
 
 *Sauki* is Hausa for "ease".
 
-Built for **Stellar Hacks: Full Orbit 2026**.
+Built for **Stellar Hacks: Full Orbit 2026**. All of it was written during the submission period;
+the first commit is from 16 December 2026.
 
 ### ▶ Try it now: [sauki-six.vercel.app/demo](https://sauki-six.vercel.app/demo)
 
@@ -21,7 +22,7 @@ numbers and free test money, and every payment is a real Stellar Testnet transac
 | **Network** | Stellar **Testnet** today, with real on-chain transactions ([verify them below](#verify-it-on-stellar)). **Mainnet closed beta** rails are built ([details](#closed-beta-on-mainnet)) |
 | **Interface** | USSD menus (work on every GSM phone), plus a browser simulator at `/demo` that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 184 automated tests |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 185 automated tests |
 
 > **Honest status.** Everything in the Testnet demo is real: real Stellar accounts, real signed
 > transactions, real Horizon confirmations. Testnet tokens have no value. The mainnet closed beta
@@ -30,14 +31,85 @@ numbers and free test money, and every payment is a real Stellar Testnet transac
 
 ---
 
+## How to run
+
+**Fastest:** open the [live demo](https://sauki-six.vercel.app/demo). Nothing to install.
+
+**On your own computer** you need Node.js 22.12 or newer and an internet connection, because it
+uses the real Stellar Testnet. You don't need a database server, a Stellar account or any secret.
+
+```bash
+git clone https://github.com/nofazechris/sauki.git && cd sauki && npm install
+```
+
+```bash
+npm run demo
+```
+
+Then open **http://localhost:3000/demo**.
+
+`npm run demo` does two things: it writes `.env.local` (a new signing key, a new Testnet funding
+account paid for by Stellar's Friendbot, and a local in-process PostgreSQL database), then starts
+the app. Secrets stay in that git-ignored file and are never printed. Run it again any time; it
+keeps existing values.
+
+| Page | What it is |
+|---|---|
+| http://localhost:3000/demo | The USSD demo phone |
+| http://localhost:3000 | Landing page |
+| http://localhost:3000/api/health | Database and Stellar connection status |
+
+**Environment variables:** none to set by hand. To use [Neon](https://neon.tech) instead of the
+local database, put its address in `DATABASE_URL` in `.env.local` and run `npm run db:migrate`.
+Every setting is listed in the [configuration reference](#configuration-reference).
+
+### The two-minute demo
+
+1. Open [the live demo](https://sauki-six.vercel.app/demo) (or `/demo` on your own copy). It shows
+   two people, Amina and Tunde, with phone numbers made just for your browser. Click **Amina**,
+   press the green key, choose `1`, then `1` Yes, and set PIN `2580`. A Stellar account is created
+   for her number.
+2. Click **Tunde** and register the same way with PIN `7391`.
+3. Choose Amina and press **Get test funds**. A separate "outside" Testnet wallet sends her real
+   Testnet XLM, plus USDC bought on Stellar's Testnet DEX (Circle's test USDC).
+4. Dial as Amina: `2` login, PIN, `2` Send money, `1` To phone number, Tunde's number, `1` Yes,
+   `1` USDC, `10`, `1` Confirm, PIN. You'll see **Payment successful** with a Stellar reference.
+   Click **View on explorer** to open it on stellar.expert.
+5. Dial as Tunde: `1` Check balance shows 10 USDC. `4` Transaction history shows the payment.
+
+`npm run demo:reset` wipes the local demo database (it refuses to touch a Neon database).
+
+### Checks
+
+```bash
+npm run typecheck
+```
+
+```bash
+npm run lint
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run test:testnet
+```
+
+`npm test` runs 185 tests with no network and no database server. `npm run test:testnet` is
+opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
+
+---
+
 ## Contents
 
-1. [The problem](#the-problem)
-2. [The solution](#the-solution)
-3. [Why Stellar](#why-stellar)
-4. [How it works for a user](#how-it-works-for-a-user)
-5. [Verify it on Stellar](#verify-it-on-stellar)
-6. [Try it yourself](#try-it-yourself)
+1. [How to run](#how-to-run)
+2. [The problem](#the-problem)
+3. [The solution](#the-solution)
+4. [Why Stellar](#why-stellar)
+5. [How it works for a user](#how-it-works-for-a-user)
+6. [Verify it on Stellar](#verify-it-on-stellar)
 7. [Architecture](#architecture)
 8. [How a payment works](#how-a-payment-works)
 9. [Security model](#security-model)
@@ -47,8 +119,10 @@ numbers and free test money, and every payment is a real Stellar Testnet transac
 13. [What is real and what is not](#what-is-real-and-what-is-not)
 14. [Roadmap](#roadmap)
 15. [Judging criteria map](#judging-criteria-map)
-16. [Project structure](#project-structure)
-17. [Configuration reference](#configuration-reference)
+16. [Hosting and a real gateway](#hosting-and-a-real-gateway)
+17. [Project structure](#project-structure)
+18. [Configuration reference](#configuration-reference)
+19. [Licence](#licence)
 
 ---
 
@@ -60,7 +134,7 @@ numbers and free test money, and every payment is a real Stellar Testnet transac
 - **People want dollars.** Nigeria received about **$92.1 billion** in crypto in one year (July
   2024 to June 2025), the most in Sub-Saharan Africa. Chainalysis found that stablecoin inflows
   rise as the naira falls. But stablecoin wallets assume a smartphone and data.
-- **USSD is already how Nigeria pays.** Banks run USSD codes such as `*737#` and `*894#`. The
+- **Nigerians already know USSD.** Banks run USSD codes such as `*737#` and `*894#`. The
   CBN reports **669.55 million** USSD transactions in 2025, up 20.89%. People already know how
   to use them.
 
@@ -161,97 +235,6 @@ curl https://horizon-testnet.stellar.org/transactions/6fc2c269ba85548488614d71d7
 
 Stellar resets Testnet a few times a year. If these links stop working, run
 `npm run test:testnet` to make fresh ones; it prints an explorer link for each step.
-
-## Try it yourself
-
-### Requirements
-
-- Node.js 22.12 or newer, npm
-- Nothing else for a local run: the app can use an in-process PostgreSQL (PGlite). A free
-  [Neon](https://neon.tech) database is optional.
-
-### Run locally
-
-```bash
-npm install
-```
-
-```bash
-npm run setup:dev
-```
-
-`setup:dev` creates `.env.local`, generates the development signing key, and creates a Testnet
-funding account funded by Friendbot. It writes secrets only to `.env.local` (git-ignored) and
-never prints them. Then, in `.env.local`, set:
-
-```
-DATABASE_URL=pglite:.pglite
-```
-
-(or a Neon connection string, followed by `npm run db:migrate`). Then:
-
-```bash
-npm run dev
-```
-
-- http://localhost:3000: the landing page
-- http://localhost:3000/demo: the USSD phone simulator
-- http://localhost:3000/api/health: database and Stellar connection status
-
-### The two-minute demo
-
-The full script for recording a video is in [docs/DEMO.md](docs/DEMO.md).
-
-1. Open [the live demo](https://sauki-six.vercel.app/demo) (or `/demo` on your own copy). It shows
-   two people, Amina and Tunde, with phone numbers made just for your browser. Click **Amina**,
-   press the green key, choose `1`, then `1` Yes, and set PIN `2580`. A Stellar account is created
-   for her number.
-2. Click **Tunde** and register the same way with PIN `7391`.
-3. Choose Amina and press **Get test funds**. A separate "outside" Testnet wallet sends her real
-   Testnet XLM, plus USDC bought on Stellar's Testnet DEX (Circle's test USDC).
-4. Dial as Amina: `2` login, PIN, `2` Send money, `1` To phone number, Tunde's number, `1` Yes,
-   `1` USDC, `10`, `1` Confirm, PIN. You'll see **Payment successful** with a Stellar reference.
-   Click **View on explorer** to open it on stellar.expert.
-5. Dial as Tunde: `1` Check balance shows 10 USDC. `4` Transaction history shows the payment.
-
-`npm run demo:reset` wipes the local demo database (it refuses to touch a Neon database).
-
-### Checks
-
-```bash
-npm run typecheck
-```
-
-```bash
-npm run lint
-```
-
-```bash
-npm test
-```
-
-```bash
-npm run test:testnet
-```
-
-`npm test` runs 184 tests with no network and no database server. `npm run test:testnet` is
-opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
-
-### Putting the Testnet demo online
-
-For Vercel and Neon: run `npm run setup:dev -- .env.online`, add your
-Neon address to that file, import the repository in Vercel and paste the file into *Environment
-Variables*. [vercel.json](vercel.json) applies the database migrations on each deploy and runs the
-app in Ohio (`cle1`); change the region if your database is elsewhere.
-
-### Connecting a real USSD gateway
-
-`POST /api/ussd/form` accepts the form-encoded format used by African aggregators such as Africa's
-Talking (`sessionId`, `phoneNumber`, `text` with inputs joined by `*`) and answers `CON …` (more
-to come) or `END …` (session over). It refuses every request until `USSD_WEBHOOK_SECRET` is set;
-the gateway must send it as the `x-ussd-secret` header or `?secret=`. A different provider needs
-only a small adapter in [src/server/ussd/adapters.ts](src/server/ussd/adapters.ts); the menus and
-services stay the same.
 
 ## Architecture
 
@@ -410,6 +393,9 @@ funds. That is why the app only allows it on mainnet with invite-only sign-up an
 limits, and why moving to KMS comes before any public launch. The trade-off is explained in
 [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 
+**Want to join?** [Request an invite](https://github.com/nofazechris/sauki/issues/new?template=beta-invite.yml).
+The form is public, so leave your phone number out; we'll reply there when the beta opens.
+
 ### What's left before real money
 
 1. `npm run setup:mainnet`, then XLM in the new funding account (about 2 XLM plus 3 XLM per
@@ -453,7 +439,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **184 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **185 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -471,7 +457,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | [tests/sessions-auth.test.ts](tests/sessions-auth.test.ts) | 13 | Sessions, login, nothing secret stored in a session |
 | [tests/shared-secret.test.ts](tests/shared-secret.test.ts) | 2 | Gateway secret and demo access key accept only the exact value |
 | [tests/gcp-kms-signer.test.ts](tests/gcp-kms-signer.test.ts) | 9 | The KMS signer with real Ed25519 signatures, bad KMS signatures, funding-account checks |
-| [tests/provisioning.test.ts](tests/provisioning.test.ts) | 9 | Wallet creation in one transaction, retries, simultaneous sign-ups, audit |
+| [tests/provisioning.test.ts](tests/provisioning.test.ts) | 10 | Wallet creation in one transaction, retries, simultaneous sign-ups, audit |
 | [tests/schema.test.ts](tests/schema.test.ts) | 7 | Database constraints |
 | [tests/testnet-faucet.test.ts](tests/testnet-faucet.test.ts) | 2 | The test-funds helper refuses mainnet |
 | [tests/live/](tests/live/) | 3 | Real Testnet wallets and payments; real Google Cloud KMS |
@@ -507,7 +493,25 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | **Working product** | [Verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
 | **Innovation** | Stellar accounts for people with no smartphone and no data: USSD menus, one Stellar account per phone number, pay by phone number, swappable signers from encrypted keys to Google Cloud KMS ([solution](#the-solution), [architecture](#architecture)) |
 | **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [184 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+| **Code quality** | Strict TypeScript, [185 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+
+## Hosting and a real gateway
+
+### Putting the Testnet demo online
+
+For Vercel and Neon: run `npm run setup:dev -- .env.online`, add your
+Neon address to that file, import the repository in Vercel and paste the file into *Environment
+Variables*. [vercel.json](vercel.json) applies the database migrations on each deploy and runs the
+app in Ohio (`cle1`); change the region if your database is elsewhere.
+
+### Connecting a real USSD gateway
+
+`POST /api/ussd/form` accepts the form-encoded format used by African aggregators such as Africa's
+Talking (`sessionId`, `phoneNumber`, `text` with inputs joined by `*`) and answers `CON …` (more
+to come) or `END …` (session over). It refuses every request until `USSD_WEBHOOK_SECRET` is set;
+the gateway must send it as the `x-ussd-secret` header or `?secret=`. A different provider needs
+only a small adapter in [src/server/ussd/adapters.ts](src/server/ussd/adapters.ts); the menus and
+services stay the same.
 
 ## Project structure
 

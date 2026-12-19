@@ -1,74 +1,67 @@
-# Demo video script (about 3 minutes)
+# Demo video: script and shot list (about 1 minute 45 seconds)
 
-Everything in the demo is real Stellar **Testnet** activity: real accounts, real
-transactions, verifiable on a block explorer. Test tokens have no value.
+Two kinds of clips: **you talking to the camera**, and a **screen recording of your phone** using
+the live Testnet demo at https://sauki-six.vercel.app/demo.
 
-## Before recording (5 minutes)
+## The script
 
-```bash
-# Stop the app first (Ctrl+C in its terminal), then:
-npm run demo:reset   # wipe the local demo database (refuses to touch Neon)
-npm run dev          # start again
-```
+| # | Time | On screen | Say |
+|---|---|---|---|
+| 1 | 0:00 | Your face | "Last year, Nigerians made over **669 million** transactions by dialling a code. No app. No data. Just USSD." |
+| 2 | 0:10 | Your face | "But if you want digital dollars, you need a smartphone, an app and internet. About 140 million Nigerians have coverage and still don't use mobile internet." |
+| 3 | 0:21 | Your face, then the landing page | "So I built Sauki. I'm Chris, and Sauki means *ease* in Hausa. It puts a Stellar wallet behind a USSD menu." |
+| 4 | 0:31 | Phone: dial as Amina, create the account | "This is our demo phone, running on Stellar's test network. I dial the code, choose a PIN, and Amina gets her own Stellar account." |
+| 5 | 0:45 | Phone: Send money, Tunde's number, 10 USDC, the confirm screen | "Now she sends ten dollars to Tunde, using just his phone number. She sees the fee, confirms, and enters her PIN." |
+| 6 | 0:59 | Phone: **Payment successful** | "Sauki only says successful once Stellar has confirmed it." |
+| 7 | 1:05 | Phone: the payment on the explorer | "And here it is on the blockchain. Anyone can check it." |
+| 8 | 1:11 | Phone: Tunde's balance, 10 USDC | "Tunde has his ten dollars. No app, no data." |
+| 9 | 1:18 | Your face | "You can try it right now on Testnet. It's free, with test money, and you don't need a wallet or a Nigerian SIM." |
+| 10 | 1:27 | Landing page: Testnet and Mainnet cards | "Next is our mainnet closed beta, by invitation. Request an invite on the site." |
+| 11 | 1:35 | Your face | "I'm Chris. This is Sauki. Dollars, with ease." |
+| 12 | 1:40 | End card: logo, mascot, sauki-six.vercel.app | (music only) |
 
-1. Open http://localhost:3000 in a browser window about 1440×900, zoom 100%. The demo phone is at /demo.
-2. Rehearse once: register Amina and Tunde, then press **Get test funds** for Amina. That
-   button's first use takes about 15 seconds while it sets up its Testnet account; afterwards
-   it's quick. Then run `npm run demo:reset` and restart so the recording starts clean.
-   (Or keep the rehearsal data and skip straight to the send.)
-3. Demo numbers and PINs (test only):
+## Keep these claims accurate
 
-   | Person | Number | PIN |
+- Say "**over 669 million transactions** by USSD" (2025, Central Bank of Nigeria annual report).
+  Don't say "most transactions" are by USSD: it is about 1.4% of electronic payments.
+- Say "**demo phone**" and "**Testnet**". `*384*78#` doesn't work from a real SIM yet, so never
+  show it being dialled in a phone's own call app.
+- Say the mainnet beta is "**next**". It isn't open yet.
+
+## Record the phone screen
+
+1. Turn on Do Not Disturb. Open https://sauki-six.vercel.app/demo in a private tab, so you get two
+   new numbers.
+2. Start the screen recording. iPhone: Control Centre, then the record button. Android: Quick
+   Settings, then Screen record.
+3. Follow these steps slowly, and wait two seconds on each result. Mistakes and waiting can be cut.
+
+   | Step | Tap | Keys |
    |---|---|---|
-   | Amina (sender) | shown on the page | 2580 |
-   | Tunde (receiver) | shown on the page | 7391 |
+   | Amina's account | **Amina**, green key | `1`, `1`, `2580`, `2580` |
+   | Tunde's account, after Amina's is ready | **Tunde**, green key | `1`, `1`, `7391`, `7391` |
+   | Test money (about 15 seconds) | **Amina**, then **Get test funds** | |
+   | Send | **Amina**, green key | `2`, `2580`, `2`, `1`, Tunde's number, `1`, `1`, `10`, `1`, `2580` |
+   | Proof | **View on explorer**, wait, then go back | |
+   | Tunde's balance | **Tunde**, green key | `2`, `7391`, `1` |
 
-   PINs can't be repeated digits or straight runs (1111, 1234), so pick ones like these.
+4. Record a second short clip: the landing page, scrolling slowly from the top to the two cards.
 
-## Shots
+## Record yourself
 
-**1. Hook: landing page hero (0:00–0:20)**
-Say: "Over 200 million mobile lines in Nigeria, but around 140 million people under mobile
-broadband coverage still don't use mobile internet. They already bank with USSD codes. We
-put digital dollars, USDC on Stellar, behind one short code."
-Slowly scroll through the four figures and the four-step walkthrough.
+- Hold the phone sideways at eye level, facing a window, in a quiet room.
+- Record each face line (1, 2, 3, 9, 11) as its own clip, two takes each. Leave a second of silence
+  at both ends.
+- Record lines 4 to 8 and 10 as voice only. They go over the screen recording.
 
-**2. Register (0:20–0:50)**
-Click **Try the demo** (opens /demo). Click **Tunde**, press the green key, choose `1`, `1`,
-enter PIN `7391` twice. Replies can be typed and sent with Enter, or with the phone's Send key.
-Say: "Dial, create a PIN, and a real Stellar account is opened for this phone number in
-seconds." Point at the session log: PINs are masked.
-(If Amina isn't registered yet, do the same for her first. Keep the cut tight.)
+## Hand over the clips
 
-**3. Fund (0:50–1:10)**
-Click **Amina**, then **Get test funds**.
-Say: "This plays an outside wallet sending Amina test XLM and Circle's test USDC. It's an
-ordinary deposit on Stellar, and the app picks it up automatically."
-
-**4. Send by phone number (1:10–2:00)**
-Dial as Amina: `2` (Login) → `2580` → `1` (Check balance, show USDC) → `0` → `2` (Send money)
-→ `1` (Phone number) → Tunde's number → `1` (Yes, the registered user) → `1` (USDC) → `10` →
-`1` (Confirm) → `2580`.
-Say on the confirm screen: "Every payment shows the network fee and needs the PIN."
-On **Payment successful**: "Successful only after the Stellar network confirmed it." Click the
-red **Payment confirmed on Stellar · View on explorer ↗** bar and show the payment on
-stellar.expert, then come back.
-
-**5. Receiver (2:00–2:30)**
-Press **OK**, click **Tunde**, dial: `2` → `7391` → `1` (balance shows **USDC: 10.00**) → `0` → `4` (history
-shows **+10.00 USDC OK**).
-Say: "Tunde never needed an app, a smartphone or data."
-
-**6. Close (2:30–3:00)**
-Go back to the landing page and scroll to the security section. Say: "Each user has their own Stellar account. PINs are hashed and
-lock after repeated wrong tries. Keys never leave the server. Next step: a live short code with
-a Nigerian USSD aggregator."
+Put everything in `video/clips/` inside this project (git-ignored, so it's never uploaded). Any
+file names work. Use AirDrop, a cable or Google Drive rather than WhatsApp, which lowers quality.
 
 ## If something goes wrong
 
-- **"Testnet is busy"** on Get test funds: wait 10 seconds and press again. If Testnet has
-  no USDC liquidity, the button sends XLM only; send XLM in the demo instead (choose `2` at
-  "Choose what to send").
-- **"Your wallet is still being set up"**: Testnet was slow; dial again after a few seconds.
-- **Locked account** after wrong PINs: run `npm run demo:reset` (or wait 30 minutes).
-- Check service health at http://localhost:3000/api/health.
+- **"Testnet is busy"** on Get test funds: wait 10 seconds and press again. If no test USDC is
+  available the button sends XLM only; send XLM instead (`2` at "Choose what to send").
+- **"Your wallet is still being set up"**: wait a minute and dial again.
+- **Locked after wrong PINs**: press **Give me new numbers** and start again.
