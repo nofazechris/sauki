@@ -47,12 +47,22 @@ the live Testnet demo at https://sauki-six.vercel.app/demo.
 
 4. Record a second short clip: the landing page, scrolling slowly from the top to the two cards.
 
-## Record yourself
+## Record your voice and face
 
-- Hold the phone sideways at eye level, facing a window, in a quiet room.
-- Record each face line (1, 2, 3, 9, 11) as its own clip, two takes each. Leave a second of silence
-  at both ends.
-- Record lines 4 to 8 and 10 as voice only. They go over the screen recording.
+Your voice carries the whole video. Your face is only needed at the start and the end.
+
+1. **Voice:** read the whole script in one go, in a quiet room, with the phone about a hand's width
+   from your mouth (Voice Memos on iPhone, Recorder on Android). Pause two seconds between lines.
+   If you slip, pause and say that line again; the mistake gets cut.
+2. **Face:** record lines 1 to 3, 9 and 11 looking into the camera. Hold the phone sideways at eye
+   level and face a window. Two takes each.
+
+## How it will be edited
+
+- Screen recordings sit in a clean frame, with your voice over them and large captions.
+- A small "Stellar Testnet, test money" label stays on every demo shot.
+- Waiting time is cut. The confirm screen, "Payment successful" and the explorer are held longer.
+- It ends with the logo, the mascot and sauki-six.vercel.app.
 
 ## Hand over the clips
 
