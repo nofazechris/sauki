@@ -44,7 +44,7 @@ run side by side for a while) before the switch.
 | Invite list | Only listed numbers can create an account. Others hear "Sauki is in closed beta" before choosing a PIN. Existing accounts are unaffected. | `REGISTRATION_ACCESS`, `BETA_INVITED_NUMBERS` |
 | Send limits | Per-payment and rolling 24-hour limits per account and asset. Pending payments count, failed ones don't. Checked after the payment is recorded, so two payments sent at once cannot both slip under the limit. Refused before anything is signed. | `LIMIT_USDC_PER_PAYMENT`, `LIMIT_USDC_DAILY`, `LIMIT_XLM_PER_PAYMENT`, `LIMIT_XLM_DAILY` |
 | Mainnet defaults | On mainnet, registration is invite-only and limits are 25 per payment, 100 per day for each asset, unless set otherwise. | (automatic) |
-| Mainnet refusals | The app refuses mainnet with the Testnet-only signer, with the browser simulator on, without a gateway secret, and (for the server-encrypted signer) without the rules above. | (automatic) |
+| Mainnet refusals | The app refuses mainnet with the Testnet-only signer, with the browser simulator on and no access key, without a gateway secret, and (for the server-encrypted signer) without the rules above. | (automatic) |
 | Server-encrypted signer | Encrypted keys in their own table under their own master key, with the rules above. | `SIGNER_PROVIDER=server-encrypted` |
 | Google Cloud KMS signer | One KMS key per wallet; keys never leave Google. Ready for when the $30 prepayment is possible. | `SIGNER_PROVIDER=gcp-kms`, see [GOOGLE-KMS.md](GOOGLE-KMS.md) |
 | Landing page | On mainnet it says "Closed beta" instead of "Testnet" and hides the demo links. | (automatic) |
@@ -66,7 +66,8 @@ run side by side for a while) before the switch.
 3. **Accept the risk.** After reading the section above, set
    `MAINNET_KEY_RISK_ACCEPTED=keys-encrypted-on-server` in `.env.mainnet`.
 4. **Invite list.** Put the beta numbers in `BETA_INVITED_NUMBERS`.
-5. **Live USSD code.** Get a short code from an aggregator (for example Africa's Talking) on
+5. **Live USSD code.** Not needed for the team's own trial, which uses the demo phone locked by
+   `SIMULATOR_ACCESS_KEY`. Before inviting anyone else, get a short code from an aggregator (for example Africa's Talking) on
    MTN, Airtel, Glo and 9mobile, pointed at `/api/ussd/form` with the gateway secret. Test on
    the aggregator's sandbox first.
 6. **Hosting and database.** A public HTTPS server that stays running (the background job

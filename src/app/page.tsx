@@ -59,7 +59,7 @@ const STEPS = [
     key: "2",
     title: "Send to a phone number",
     text: "Enter the number, pick USDC or XLM and the amount. The fee is shown before you confirm.",
-    screen: "Confirm payment\nSend 10.00 USDC\nTo +234 *** *** 9876\nNetwork fee: 0.00001 XLM\n1. Confirm\n2. Cancel",
+    screen: "Confirm payment\nSend 10.00 USDC\nTo +234 *** *** 9876\nNetwork fee: 0.00001 XLM (max 0.005)\n1. Confirm\n2. Cancel",
   },
   {
     key: "PIN",
@@ -99,7 +99,7 @@ function questions(code: string): [string, string][] {
       "Not yet. It is a demo code that only the phone on this site answers. A live code has to be issued through a USSD provider and approved by the mobile networks. We will publish ours here when we have it.",
     ],
     ["Is the money on this site real?", "No. The demo uses Stellar's test network, so the tokens are worth nothing. Everything else is the real thing: each payment is signed, sent and confirmed on Stellar."],
-    ["What does a payment cost?", "The Stellar network fee is shown before you confirm, usually 0.00001 XLM. On a real phone, your mobile network may also charge for the USSD session."],
+    ["What does a payment cost?", "The Stellar network fee is shown before you confirm, usually 0.00001 XLM and never more than 0.005 XLM. On a real phone, your mobile network may also charge for the USSD session."],
     ["What if the session drops halfway?", "Nothing is sent until you confirm with your PIN, and one payment can't go out twice. If Stellar is slow, Sauki says the payment is pending, never successful."],
     ["Can I change dollars to naira?", "Not yet. Cashing in and out needs licensed partners, and it comes after the closed beta."],
   ];
@@ -109,10 +109,13 @@ export default function Home() {
   let network: string = "testnet";
   let code = "*384*78#";
   let demo = true;
+  let demoCode = true;
   try {
     const config = getConfig();
     network = config.stellar.network;
     code = config.ussd.serviceCode;
+    // While a browser phone answers the code, no mobile network does.
+    demoCode = config.ussd.simulatorEnabled;
     // On mainnet the demo phone is private (access key), so the public page never links to it.
     demo = config.ussd.simulatorEnabled && network !== "public";
   } catch {
@@ -132,9 +135,11 @@ export default function Home() {
               Send dollars from any phone in Nigeria. No app, no data.
             </h1>
             <p className="wide mt-8 text-[clamp(3rem,9vw,6.4rem)] font-black leading-none tracking-tight text-signal">{code}</p>
-            {testnet && (
+            {demoCode && (
               <p className="mt-4 max-w-[52ch] border-l-4 border-signal pl-4">
-                This is a demo code. It works on the phone in your browser, not on a real network yet.
+                {testnet
+                  ? "This is a demo code. It works on the phone in your browser, not on a real network yet."
+                  : "This is a demo code. It doesn't work on a real network yet."}
               </p>
             )}
             <p className="mt-6 max-w-[58ch] text-mute">

@@ -25,6 +25,13 @@ export interface StellarNetworkConfig {
  * Circle's official USDC issuers. Assets are always identified by code AND issuer,
  * never by ticker alone (PRD §8.4).
  */
+/**
+ * The most Sauki offers per operation, in stroops (0.005 XLM). Stellar charges the going rate,
+ * normally 100 stroops, so a generous cap costs nothing extra but still gets through when the
+ * network is busy. Keep FEE_TEXT in ussd/flows/send.ts in step.
+ */
+export const MAX_FEE_PER_OPERATION = 50_000n;
+
 export const USDC_ISSUERS: Record<StellarNetwork, string> = {
   testnet: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
   public: "GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",

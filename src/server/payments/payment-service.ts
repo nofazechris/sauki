@@ -1,4 +1,4 @@
-import { BASE_FEE, Operation, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Operation, StrKey, TransactionBuilder } from "@stellar/stellar-sdk";
 import { and, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { recordAuditEvent } from "@/server/audit/audit";
 import { toStroops, type BalanceReader } from "@/server/balances/balance-service";
@@ -9,11 +9,11 @@ import type { PaymentFailure, PaymentOutcome, PaymentRequest, PaymentsPort } fro
 import { issueSigningAuthorization, SigningError, type WalletSigner } from "@/server/signing";
 import type { StellarFailureCode } from "@/server/stellar/errors";
 import type { StellarGateway } from "@/server/stellar/gateway";
-import { toStellarAsset, transactionHashHex } from "@/server/stellar/network";
+import { MAX_FEE_PER_OPERATION, toStellarAsset, transactionHashHex } from "@/server/stellar/network";
 import type { WalletProvisioningService } from "@/server/wallets/provisioning";
 
-/** Maximum fee we let a one-operation payment pay (charged at the actual network rate, normally 100 stroops). */
-const MAX_FEE_STROOPS = BigInt(BASE_FEE) * 10n;
+/** Maximum fee a payment can pay: it has one operation. */
+const MAX_FEE_STROOPS = MAX_FEE_PER_OPERATION;
 const AMOUNT_RE = /^\d{1,12}(\.\d{1,7})?$/;
 
 export interface PaymentServiceDeps {

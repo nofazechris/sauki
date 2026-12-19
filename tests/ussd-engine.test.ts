@@ -298,7 +298,7 @@ describe("USSD engine", () => {
       expect((await s.send("abc")).message).toMatch(/^Enter a valid amount/);
       expect((await s.send("5")).message).toMatch(/^Insufficient balance\./);
       expect((await s.send("1.25")).message).toBe(
-        "Confirm payment\nSend 1.25 XLM\nTo +234 *** *** 4567\nNetwork fee: 0.00001 XLM\n1. Confirm\n2. Cancel",
+        "Confirm payment\nSend 1.25 XLM\nTo +234 *** *** 4567\nNetwork fee: 0.00001 XLM (max 0.005)\n1. Confirm\n2. Cancel",
       );
       expect((await s.send("1")).message).toBe("Enter your PIN to confirm:");
       expect((await s.send("0000")).message).toMatch(/^Wrong PIN\. 2 attempts left\./);

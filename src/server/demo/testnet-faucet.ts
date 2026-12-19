@@ -1,6 +1,6 @@
-import { Asset, BASE_FEE, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import type { StellarGateway } from "@/server/stellar/gateway";
-import { toStellarAsset } from "@/server/stellar/network";
+import { MAX_FEE_PER_OPERATION, toStellarAsset } from "@/server/stellar/network";
 
 /**
  * TESTNET-ONLY DEMO HELPER. Plays the part of "an external wallet" that sends test funds to a
@@ -75,7 +75,7 @@ export class TestnetFaucet {
 
   private async submit(op: Parameters<TransactionBuilder["addOperation"]>[0]): Promise<string | null> {
     const source = await this.gateway.loadAccount(this.key.publicKey());
-    const tx = new TransactionBuilder(source, { fee: BASE_FEE, networkPassphrase: this.gateway.network.networkPassphrase })
+    const tx = new TransactionBuilder(source, { fee: MAX_FEE_PER_OPERATION.toString(), networkPassphrase: this.gateway.network.networkPassphrase })
       .addOperation(op)
       .setTimeout(60)
       .build();

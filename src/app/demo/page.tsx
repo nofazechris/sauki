@@ -22,8 +22,8 @@ export default function DemoPage() {
         <div className="mx-auto max-w-[1240px]">
           <h1 className="text-[clamp(2rem,4vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">Dial it in your browser</h1>
           <p className="mt-3 max-w-[64ch] text-mute">
-            This phone talks to the same backend a mobile network would. Every account, balance and payment is real Stellar {network}{" "}
-            activity. On a real network the number comes from the SIM; here you choose it, so this page is a test tool.
+            This phone talks to the same backend a mobile network would. Every account, balance and payment is real Stellar{" "}
+            {network === "public" ? "mainnet activity, with real money." : "Testnet activity."} On a real network the number comes from the SIM; here you choose it, so this page is a test tool.
             The code below works on this phone only, not on your own phone yet.
           </p>
           <div className="mt-8">

@@ -31,6 +31,8 @@ const PRESETS: [string, string][] = [
   ["LIMIT_XLM_PER_PAYMENT", "25"],
   ["LIMIT_XLM_DAILY", "100"],
   ["WALLET_STARTING_BALANCE_XLM", "3"],
+  // The browser demo phone has no gateway timeout, so it can wait for a slow wallet.
+  ["USSD_WALLET_WAIT_MS", "25000"],
 ];
 
 function read(lines: string[], key: string): string {
@@ -45,7 +47,8 @@ function set(lines: string[], key: string, value: string): void {
 }
 
 async function balanceOf(address: string): Promise<string> {
-  const res = await fetch(`${HORIZON}/accounts/${address}`);
+  const res = await fetch(`${HORIZON}/accounts/${address}`, { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  if (!res) return "unknown (this network can't reach Stellar; open the link above to see it)";
   if (res.status === 404) return "not funded yet";
   if (!res.ok) return `unknown (Horizon answered ${res.status})`;
   const body = (await res.json()) as { balances: { asset_type: string; balance: string }[] };

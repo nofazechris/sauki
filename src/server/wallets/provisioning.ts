@@ -1,4 +1,4 @@
-import { BASE_FEE, Operation, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
+import { Operation, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import { and, eq } from "drizzle-orm";
 import { recordAuditEvent } from "@/server/audit/audit";
 import { users, wallets, type Wallet } from "@/server/db/schema";
@@ -7,7 +7,7 @@ import { issueSigningAuthorization } from "@/server/signing/authorization";
 import type { PlatformSigner, WalletSigner } from "@/server/signing/types";
 import { StellarError } from "@/server/stellar/errors";
 import { confirmTransaction, type AccountSnapshot, type StellarGateway, type SubmitResult } from "@/server/stellar/gateway";
-import { toStellarAsset } from "@/server/stellar/network";
+import { MAX_FEE_PER_OPERATION, toStellarAsset } from "@/server/stellar/network";
 
 export interface ProvisioningDeps {
   readonly db: AppDatabase;
@@ -169,8 +169,7 @@ export class WalletProvisioningService {
     const { gateway, platformSigner, startingBalanceXlm } = this.deps;
     const platformAccount = await gateway.loadAccount(platformSigner.publicKey);
     const builder = new TransactionBuilder(platformAccount, {
-      // Generous fee cap (charged at the actual rate) so provisioning survives fee surges.
-      fee: String(Number(BASE_FEE) * 10),
+      fee: MAX_FEE_PER_OPERATION.toString(),
       networkPassphrase: gateway.network.networkPassphrase,
     });
     if (createAccount) {

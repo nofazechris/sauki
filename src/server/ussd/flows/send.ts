@@ -17,7 +17,8 @@ export const NOT_REGISTERED =
   "This phone number is not registered. The recipient must create an account before you can send money.";
 const AMOUNT_RE = /^\d{1,12}(\.\d{1,7})?$/;
 /** Base network fee for a one-operation transaction (100 stroops). */
-const FEE_TEXT = "0.00001 XLM";
+/** Usual fee, then the cap (MAX_FEE_PER_OPERATION). */
+const FEE_TEXT = "0.00001 XLM (max 0.005)";
 
 const FAILURE_TEXT: Record<PaymentFailure, string> = {
   insufficient_balance: "Payment failed: insufficient balance. No money was moved.",
