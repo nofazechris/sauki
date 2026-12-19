@@ -16,7 +16,7 @@ Built for **Stellar Hacks: Full Orbit 2026**.
 | **Network** | Stellar **Testnet** today, with real on-chain transactions ([verify them below](#verify-it-on-stellar)). **Mainnet closed beta** rails are built ([details](#closed-beta-on-mainnet)) |
 | **Interface** | USSD menus (work on every GSM phone), plus a browser simulator at `/demo` that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 182 automated tests |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 184 automated tests |
 
 > **Honest status.** Everything in the Testnet demo is real: real Stellar accounts, real signed
 > transactions, real Horizon confirmations. Testnet tokens have no value. The mainnet closed beta
@@ -225,8 +225,15 @@ npm test
 npm run test:testnet
 ```
 
-`npm test` runs 182 tests with no network and no database server. `npm run test:testnet` is
+`npm test` runs 184 tests with no network and no database server. `npm run test:testnet` is
 opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
+
+### Putting the Testnet demo online
+
+For Vercel and Neon: run `npm run setup:dev -- .env.online`, add your
+Neon address to that file, import the repository in Vercel and paste the file into *Environment
+Variables*. [vercel.json](vercel.json) applies the database migrations on each deploy and runs the
+app in Ohio (`cle1`); change the region if your database is elsewhere.
 
 ### Connecting a real USSD gateway
 
@@ -274,7 +281,8 @@ Design rules the code enforces:
   rules, and Google Cloud KMS is built for the next step. The app refuses to start on mainnet
   with the development signer.
 - **No extra services.** One Next.js app and one PostgreSQL database. The background job runs
-  inside the same server process.
+  inside the same server process. On Vercel, which pauses the app between requests, the same
+  settling work runs right after each USSD answer instead.
 
 Key files:
 
@@ -436,7 +444,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **182 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **184 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -450,11 +458,11 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | [tests/signing.test.ts](tests/signing.test.ts) | 20 | Approvals, replay, wrong transaction, forged PIN proofs, purpose policy, key ownership, Testnet and mainnet keys kept apart |
 | [tests/env.test.ts](tests/env.test.ts) | 20 | Settings validation, secrets never echoed, every mainnet refusal and closed-beta rule |
 | [tests/phone.test.ts](tests/phone.test.ts) | 15 | Nigerian number formats; other countries refused |
-| [tests/registration.test.ts](tests/registration.test.ts) | 13 | Registration, duplicates, slow wallet creation, the invite list |
+| [tests/registration.test.ts](tests/registration.test.ts) | 14 | Registration, duplicates, slow wallet creation, the invite list |
 | [tests/sessions-auth.test.ts](tests/sessions-auth.test.ts) | 13 | Sessions, login, nothing secret stored in a session |
 | [tests/shared-secret.test.ts](tests/shared-secret.test.ts) | 2 | Gateway secret and demo access key accept only the exact value |
 | [tests/gcp-kms-signer.test.ts](tests/gcp-kms-signer.test.ts) | 9 | The KMS signer with real Ed25519 signatures, bad KMS signatures, funding-account checks |
-| [tests/provisioning.test.ts](tests/provisioning.test.ts) | 8 | Wallet creation in one transaction, retries, audit |
+| [tests/provisioning.test.ts](tests/provisioning.test.ts) | 9 | Wallet creation in one transaction, retries, simultaneous sign-ups, audit |
 | [tests/schema.test.ts](tests/schema.test.ts) | 7 | Database constraints |
 | [tests/testnet-faucet.test.ts](tests/testnet-faucet.test.ts) | 2 | The test-funds helper refuses mainnet |
 | [tests/live/](tests/live/) | 3 | Real Testnet wallets and payments; real Google Cloud KMS |
@@ -490,7 +498,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | **Working product** | [Verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
 | **Innovation** | Stellar accounts for people with no smartphone and no data: USSD menus, one Stellar account per phone number, pay by phone number, swappable signers from encrypted keys to Google Cloud KMS ([solution](#the-solution), [architecture](#architecture)) |
 | **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [182 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+| **Code quality** | Strict TypeScript, [184 tests](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
 
 ## Project structure
 

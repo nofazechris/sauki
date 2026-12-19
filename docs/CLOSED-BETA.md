@@ -70,7 +70,8 @@ run side by side for a while) before the switch.
    MTN, Airtel, Glo and 9mobile, pointed at `/api/ussd/form` with the gateway secret. Test on
    the aggregator's sandbox first.
 6. **Hosting and database.** A public HTTPS server that stays running (the background job
-   detects deposits and settles payments) and a **new** Neon database for mainnet, never the
+   detects deposits and settles payments; on Vercel, payments are settled after each USSD answer
+   and deposits are picked up when their owner opens the history) and a **new** Neon database for mainnet, never the
    Testnet one. Paste the `.env.mainnet` values into the host's secret settings.
 7. **Monitoring.** Watch for failed payments, a low funding balance and repeated PIN lockouts.
    Audit events are already recorded.

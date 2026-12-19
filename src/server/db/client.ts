@@ -25,14 +25,14 @@ async function open(url: string): Promise<AppDatabase> {
     const { PGlite } = await import("@electric-sql/pglite");
     const { drizzle } = await import("drizzle-orm/pglite");
     const { migrate } = await import("drizzle-orm/pglite/migrator");
-    const dir = path.resolve(process.cwd(), url.slice("pglite:".length) || ".pglite");
+    const dir = path.resolve(/*turbopackIgnore: true*/ process.cwd(), url.slice("pglite:".length) || ".pglite");
     console.warn(`[db] Using local PGlite database in ${dir} (development only; use Neon for real deployments).`);
     const db = drizzle(new PGlite(dir), { schema });
-    await migrate(db, { migrationsFolder: path.resolve(process.cwd(), "drizzle") });
+    await migrate(db, { migrationsFolder: path.resolve(/*turbopackIgnore: true*/ process.cwd(), "drizzle") });
     return db as unknown as AppDatabase;
   }
   // TLS comes from the URL (`?sslmode=require` on Neon), so a local Postgres also works.
   // Prepared statements are off so Neon's pooled (PgBouncer) endpoint works.
-  const client = postgres(url, { max: 5, prepare: false });
+  const client = postgres(url, { max: 5, prepare: false, idle_timeout: 20 });
   return drizzlePostgres(client, { schema }) as unknown as AppDatabase;
 }

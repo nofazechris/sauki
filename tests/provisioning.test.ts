@@ -28,6 +28,7 @@ describe("WalletProvisioningService", () => {
       walletSigner: new DevTestnetSigner(db, randomBytes(32), "testnet"),
       platformSigner: new EnvPlatformSigner(platformKp.secret()),
       startingBalanceXlm: "3",
+      sleep: () => new Promise((r) => setTimeout(r, Math.random() * 20)),
       // Unit tests do not wait for real ledgers.
       confirm: async (gw, hash) => {
         const r = await gw.getTransaction(hash);
@@ -113,6 +114,26 @@ describe("WalletProvisioningService", () => {
     const second = await service.provisionWallet(user.id);
     expect(second.status).toBe("active");
     expect(gateway.submitted.at(-1)!.operations.map((o) => o.type)).toEqual(["changeTrust"]);
+  });
+
+  it("gives everyone a wallet when several people sign up at the same moment", async () => {
+    const people = [];
+    for (const n of [1, 2, 3]) people.push(await insertUser(db, `+234803123456${n}`));
+    // Hold the first three submissions until all are built on the same sequence number.
+    const submit = gateway.submitTransaction.bind(gateway);
+    let waiting = 0;
+    let release!: () => void;
+    const allBuilt = new Promise<void>((r) => (release = r));
+    gateway.submitTransaction = async (tx) => {
+      if (++waiting === people.length) release();
+      await allBuilt;
+      return submit(tx);
+    };
+
+    const results = await Promise.all(people.map((p) => service.provisionWallet(p.id)));
+    expect(results.map((r) => r.status)).toEqual(["active", "active", "active"]);
+    expect(new Set(results.map((r) => r.wallet.stellarPublicKey)).size).toBe(3);
+    expect(gateway.submitted.length).toBeGreaterThan(3); // the collision really happened
   });
 
   it("writes audit events without secrets", async () => {

@@ -135,6 +135,10 @@ export class FakeStellarGateway implements StellarGateway {
 
     const src = draft.get(tx.source);
     if (!src) return new StellarError("destination_missing", "no source", { transaction: "tx_no_source_account" });
+    if (BigInt(tx.sequence) !== src.seq + 1n) {
+      const codes = { transaction: "tx_bad_seq" };
+      return new StellarError(classifyResultCodes(codes), "bad sequence", codes);
+    }
     const fee = FEE_PER_OP * BigInt(tx.operations.length);
     if (native(src).stroops - fee < 0n) return new StellarError("insufficient_reserve", "fee", { transaction: "tx_insufficient_balance" });
     native(src).stroops -= fee;

@@ -6,7 +6,7 @@ import type { AppDatabase } from "@/server/db/types";
 import { issueSigningAuthorization } from "@/server/signing/authorization";
 import type { PlatformSigner, WalletSigner } from "@/server/signing/types";
 import { StellarError } from "@/server/stellar/errors";
-import { confirmTransaction, type AccountSnapshot, type StellarGateway } from "@/server/stellar/gateway";
+import { confirmTransaction, type AccountSnapshot, type StellarGateway, type SubmitResult } from "@/server/stellar/gateway";
 import { toStellarAsset } from "@/server/stellar/network";
 
 export interface ProvisioningDeps {
@@ -18,12 +18,21 @@ export interface ProvisioningDeps {
   /** Seconds a provisioning transaction stays valid. */
   readonly txTimeoutSeconds?: number;
   readonly confirm?: typeof confirmTransaction;
+  /** Wait between retries after a sequence-number collision. */
+  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 export type ProvisioningResult =
   | { readonly status: "active"; readonly wallet: Wallet; readonly transactionHash: string | null }
   | { readonly status: "pending"; readonly wallet: Wallet; readonly transactionHash: string }
   | { readonly status: "failed"; readonly wallet: Wallet; readonly reason: string };
+
+const MAX_SEQUENCE_RETRIES = 4;
+const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function isSequenceCollision(r: SubmitResult): boolean {
+  return r.status === "failed" && r.error.resultCodes?.transaction === "tx_bad_seq";
+}
 
 /**
  * Gives a user their own Stellar account (PRD §8.1–8.2):
@@ -52,14 +61,13 @@ export class WalletProvisioningService {
       return { status: "active", wallet: await this.markActive(wallet), transactionHash: null };
     }
 
-    const tx = await this.buildProvisioningTx(wallet.stellarPublicKey, onChain === null);
-    await this.deps.platformSigner.sign(tx);
-    await this.deps.walletSigner.sign(
-      tx,
-      issueSigningAuthorization({ purpose: "provisioning", publicKey: wallet.stellarPublicKey, userId, transaction: tx }),
-    );
-
-    const submitted = await gateway.submitTransaction(tx);
+    let { tx, submitted } = await this.submitProvisioning(wallet, userId, onChain === null);
+    // Every sign-up uses the platform account's sequence number, so simultaneous sign-ups can
+    // collide. tx_bad_seq means the transaction was not applied: rebuild it and try again.
+    for (let retry = 0; retry < MAX_SEQUENCE_RETRIES && isSequenceCollision(submitted); retry++) {
+      await (this.deps.sleep ?? defaultSleep)(300 + Math.random() * 1200);
+      ({ tx, submitted } = await this.submitProvisioning(wallet, userId, onChain === null));
+    }
     if (submitted.status === "successful") {
       return { status: "active", wallet: await this.markActive(wallet, submitted.hash), transactionHash: submitted.hash };
     }
@@ -145,6 +153,16 @@ export class WalletProvisioningService {
     const [winner] = await db.select().from(wallets).where(eq(wallets.userId, userId)).limit(1);
     if (!winner) throw new Error("Wallet record vanished during provisioning");
     return winner;
+  }
+
+  private async submitProvisioning(wallet: Wallet, userId: string, createAccount: boolean) {
+    const tx = await this.buildProvisioningTx(wallet.stellarPublicKey, createAccount);
+    await this.deps.platformSigner.sign(tx);
+    await this.deps.walletSigner.sign(
+      tx,
+      issueSigningAuthorization({ purpose: "provisioning", publicKey: wallet.stellarPublicKey, userId, transaction: tx }),
+    );
+    return { tx, submitted: await this.deps.gateway.submitTransaction(tx) };
   }
 
   private async buildProvisioningTx(userPublicKey: string, createAccount: boolean): Promise<Transaction> {

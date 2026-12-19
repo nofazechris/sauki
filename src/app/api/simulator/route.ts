@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sharedSecretMatches } from "@/server/auth/shared-secret";
 import { getConfig, getSimulatorAccessKey } from "@/server/config/env";
+import { settleAfterResponse } from "@/server/after-response";
 import { getServices } from "@/server/services";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 const body = z.object({
   sessionId: z.string().regex(/^[A-Za-z0-9-]{8,64}$/),
@@ -27,7 +29,8 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
-  const { engine } = await getServices();
+  const { engine, payments, sessions } = await getServices();
+  settleAfterResponse({ payments, sessions });
   const res = await engine.handle({ provider: "simulator", ...parsed.data });
   return NextResponse.json(res);
 }

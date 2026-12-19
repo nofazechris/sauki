@@ -1,9 +1,11 @@
 import { sharedSecretMatches } from "@/server/auth/shared-secret";
 import { getUssdWebhookSecret } from "@/server/config/env";
+import { settleAfterResponse } from "@/server/after-response";
 import { getServices } from "@/server/services";
 import { GATEWAY_ADAPTERS } from "@/server/ussd/adapters";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 /**
  * USSD gateway webhook: POST /api/ussd/<adapter>. Uses the same engine as the simulator.
@@ -23,6 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   const ussdRequest = await adapter.parse(req);
   if (!ussdRequest) return new Response("Bad request", { status: 400 });
 
-  const { engine } = await getServices();
+  const { engine, payments, sessions } = await getServices();
+  settleAfterResponse({ payments, sessions });
   return adapter.format(await engine.handle(ussdRequest));
 }

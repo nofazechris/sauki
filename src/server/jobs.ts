@@ -9,6 +9,8 @@ const state = globalThis as unknown as { __jobsStarted?: boolean };
  * Runs once per process; each run finishes before the next is scheduled.
  */
 export async function startBackgroundJobs(): Promise<void> {
+  // Vercel pauses the process between requests, so timers don't work there: see after-response.ts.
+  if (process.env.VERCEL) return;
   if (state.__jobsStarted) return;
   state.__jobsStarted = true;
 

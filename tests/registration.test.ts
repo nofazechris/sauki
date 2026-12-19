@@ -104,6 +104,26 @@ describe("RegistrationService", () => {
     if (r.ok) expect(r.user.accountStatus).toBe("pending_wallet");
   });
 
+  it("hands slow wallet setup to the host, which can wait for it after the answer", async () => {
+    let finish!: () => void;
+    const gate = new Promise<void>((r) => (finish = r));
+    const kept: Promise<unknown>[] = [];
+    const slow = new RegistrationService({
+      db,
+      pins,
+      users: new UserRepository(db),
+      provisioning: { provisionWallet: () => gate.then(() => Promise.reject(new Error("late"))) },
+      walletWaitMs: 20,
+      keepAlive: (work) => kept.push(work),
+      log: () => {},
+    });
+    const r = await slow.registerWithPin({ phoneNumber: "+2348031234567", pin: "2580", pinConfirmation: "2580" });
+    expect(r).toMatchObject({ ok: true, wallet: { status: "pending" } });
+    expect(kept).toHaveLength(1);
+    finish();
+    await expect(kept[0]).resolves.toEqual({ status: "pending" }); // never an unhandled rejection
+  });
+
   it("still registers the user when Stellar is unreachable, and can finish the wallet later", async () => {
     const down = makeRegistration({ provisionWallet: () => Promise.reject(new Error("ECONNRESET")) });
     const r = await down.registerWithPin({ phoneNumber: "+2348031234567", pin: "2580", pinConfirmation: "2580" });

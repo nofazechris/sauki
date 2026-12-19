@@ -37,6 +37,8 @@ export interface RegistrationDeps {
   readonly access?: Pick<AccessPolicy, "canRegister">;
   /** How long registration waits for the wallet before answering "being set up". USSD screens can't wait long. */
   readonly walletWaitMs?: number;
+  /** Told about wallet setup that may outlive the answer, so the host keeps running until it ends. */
+  readonly keepAlive?: (work: Promise<unknown>) => void;
   readonly log?: (message: string) => void;
 }
 
@@ -100,6 +102,7 @@ export class RegistrationService {
         return { status: "pending" };
       },
     );
+    this.deps.keepAlive?.(attempt);
     const waitMs = this.deps.walletWaitMs ?? 20_000;
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<WalletState>((resolve) => {

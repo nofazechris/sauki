@@ -15,6 +15,7 @@ import { DepositMonitor } from "@/server/deposits/deposit-monitor";
 import { AccessPolicy } from "@/server/beta/access";
 import { PaymentService } from "@/server/payments/payment-service";
 import { UssdEngine } from "@/server/ussd/engine";
+import { keepAlive } from "@/server/after-response";
 
 /**
  * Composition root. Route handlers (USSD webhook, simulator, health) get services from here,
@@ -36,7 +37,15 @@ async function build() {
     startingBalanceXlm: config.wallet.startingBalanceXlm,
   });
   const access = new AccessPolicy(config.access);
-  const registration = new RegistrationService({ db, pins, users, provisioning, access, walletWaitMs: config.ussd.walletWaitMs });
+  const registration = new RegistrationService({
+    db,
+    pins,
+    users,
+    provisioning,
+    access,
+    walletWaitMs: config.ussd.walletWaitMs,
+    keepAlive,
+  });
   const auth = new AuthService(db, users, pins, sessions);
   const balances = new BalanceService(gateway);
   const history = new HistoryService(db);

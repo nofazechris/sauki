@@ -6,6 +6,7 @@ import { normalizePhoneNumber } from "@/server/phone/normalize";
 import { getServices } from "@/server/services";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 const body = z.object({ phoneNumber: z.string().min(4).max(32) });
 const state = globalThis as unknown as { __faucet?: TestnetFaucet };
