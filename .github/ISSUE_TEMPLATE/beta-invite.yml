@@ -1,12 +1,12 @@
 name: Request a closed beta invite
-description: Ask to join Sauki's mainnet closed beta when it opens
+description: Ask to join Sauki's closed beta
 title: "Beta invite request"
 body:
   - type: markdown
     attributes:
       value: |
-        The mainnet closed beta is **not open yet**. Requests here form the waiting list.
-        You can use the [Testnet demo](https://sauki-six.vercel.app/demo) today, without an invite.
+        Sauki is in a small closed beta with real money. Requests here form the waiting list.
+        To try it today without an invite, [run your own copy](https://github.com/nofazechris/sauki#how-to-run) with free test money.
 
         **This form is public.** Don't write your phone number, PIN or any private key. If you're
         invited, we'll reply here first. Sauki will never ask for your PIN or a private key.

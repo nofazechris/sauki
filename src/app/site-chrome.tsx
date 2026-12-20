@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MobileMenu } from "./mobile-menu";
 
 export const REPO_URL = "https://github.com/nofazechris/sauki";
 export const INVITE_URL = `${REPO_URL}/issues/new?template=beta-invite.yml`;
@@ -10,6 +11,7 @@ const NAV = [
   ["Why USSD", "/#why"],
   ["Security", "/#security"],
   ["Closed beta", "/#beta"],
+  ["Questions", "/#questions"],
 ] as const;
 
 /** The mark: an asterisk and a hash, the two keys every USSD code starts and ends with. */
@@ -25,57 +27,56 @@ export function Mark({ className = "h-7 w-7" }: { className?: string }) {
   );
 }
 
-/** `demo`: whether this deployment offers the browser demo (Testnet only). */
-export function SiteHeader({ testnet, demo = testnet }: { testnet: boolean; demo?: boolean }) {
+/** Where developers and judges find the one command that runs Sauki with free test money. */
+export const RUN_URL = `${REPO_URL}#how-to-run`;
+
+/**
+ * `demo`: whether visitors may use the browser phone. That is only true of a copy running on
+ * test money; on the live site the phone is private and the button asks for an invite.
+ */
+export function SiteHeader({ demo }: { demo: boolean }) {
+  const cta = "inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-[15px] font-semibold text-paper transition hover:bg-signal hover:text-white";
   return (
-    <header className="px-[max(5vw,16px)] pt-5">
-      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-8 gap-y-3 border-b-[6px] border-ink pb-4">
-        <Link href="/" className="flex items-center gap-2.5 text-lg font-extrabold tracking-tight">
+    <header className="sticky top-0 z-20 px-[max(4vw,12px)] pt-3">
+      <div className="relative mx-auto flex max-w-[1240px] items-center justify-between gap-4 rounded-full border border-line bg-[#141416]/90 py-2 pl-4 pr-2 backdrop-blur-md">
+        <Link href="/" className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
           <Mark />
           <span className="wide">Sauki</span>
         </Link>
-        {/* On phones the links drop to their own row, so the demo button stays beside the name. */}
-        <nav className="order-last flex w-full flex-wrap items-center gap-x-5 gap-y-1 text-[15px] lg:order-none lg:ml-auto lg:w-auto lg:gap-x-6">
+        <nav aria-label="Sections" className="hidden items-center gap-7 text-[15px] text-mute lg:flex">
           {NAV.map(([label, href]) => (
-            <Link key={href} href={href} className="py-1 hover:text-signal">
+            <Link key={href} href={href} className="py-2 transition hover:text-ink">
               {label}
             </Link>
           ))}
         </nav>
-        {demo && (
-          <Link
-            href="/demo"
-            className="inline-flex min-h-11 items-center bg-ink px-5 font-semibold text-paper transition hover:bg-signal"
-          >
-            Try the demo
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          {demo ? (
+            <Link href="/demo" className={cta}>Try the demo</Link>
+          ) : (
+            <a href={INVITE_URL} target="_blank" rel="noreferrer" className={cta}>Get an invite</a>
+          )}
+          <MobileMenu links={NAV} />
+        </div>
       </div>
-      <p className="mx-auto mt-3 flex max-w-[1240px] items-baseline gap-2 text-sm text-mute">
-        <span className="inline-block h-2 w-2 shrink-0 bg-signal" aria-hidden />
-        {testnet
-          ? "Testnet is open to everyone, with test money. The mainnet closed beta is next, by invitation."
-          : "Mainnet closed beta. Invite only, with limits on every account."}
-      </p>
     </header>
   );
 }
 
-export function SiteFooter({ testnet, demo = testnet }: { testnet: boolean; demo?: boolean }) {
+export function SiteFooter({ demo }: { demo: boolean }) {
   return (
-    <footer className="px-[max(5vw,16px)] pb-10">
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-4 border-t-[6px] border-ink pt-5 text-sm text-mute md:flex-row md:items-start md:justify-between">
+    <footer className="px-[max(5vw,16px)] pb-10 pt-6">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-5 border-t border-line pt-7 text-sm text-mute md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-2.5">
-          <Mark className="h-5 w-5" />
+          <Mark className="h-6 w-6 shrink-0" />
           <span>
             <span className="font-bold text-ink">Sauki</span>, built on Stellar for Stellar Hacks: Full Orbit 2026.
-            {testnet ? " Testnet demo." : " Mainnet closed beta."}
           </span>
         </div>
-        <div className="flex gap-6">
-          {demo && <Link href="/demo" className="hover:text-ink">Demo</Link>}
-          <a href={REPO_URL} target="_blank" rel="noreferrer" className="hover:text-ink">Source code</a>
-          <a href="/api/health" className="hover:text-ink">Service status</a>
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
+          {demo && <Link href="/demo" className="py-2 hover:text-ink">Demo</Link>}
+          <a href={REPO_URL} target="_blank" rel="noreferrer" className="py-2 hover:text-ink">Source code</a>
+          <a href="/api/health" className="py-2 hover:text-ink">Service status</a>
         </div>
       </div>
     </footer>

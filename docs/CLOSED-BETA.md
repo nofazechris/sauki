@@ -47,7 +47,7 @@ run side by side for a while) before the switch.
 | Mainnet refusals | The app refuses mainnet with the Testnet-only signer, with the browser simulator on and no access key, without a gateway secret, and (for the server-encrypted signer) without the rules above. | (automatic) |
 | Server-encrypted signer | Encrypted keys in their own table under their own master key, with the rules above. | `SIGNER_PROVIDER=server-encrypted` |
 | Google Cloud KMS signer | One KMS key per wallet; keys never leave Google. Ready for when the $30 prepayment is possible. | `SIGNER_PROVIDER=gcp-kms`, see [GOOGLE-KMS.md](GOOGLE-KMS.md) |
-| Landing page | On mainnet it says "Closed beta" instead of "Testnet" and hides the demo links. | (automatic) |
+| Landing page | On mainnet it asks for an invite and hides the demo links. | (automatic) |
 
 ## Steps to launch
 
@@ -70,15 +70,15 @@ run side by side for a while) before the switch.
    `SIMULATOR_ACCESS_KEY`. Before inviting anyone else, get a short code from an aggregator (for example Africa's Talking) on
    MTN, Airtel, Glo and 9mobile, pointed at `/api/ussd/form` with the gateway secret. Test on
    the aggregator's sandbox first.
-6. **Hosting and database.** Create a **new** Neon project for mainnet, never the Testnet one, and
-   put its address in `DATABASE_URL`. Check everything before going online (it only reads, and
+6. **Hosting and database.** Create a **separate** database for mainnet (a second database in the
+   same Neon project is enough), never the Testnet one, and put its address in `DATABASE_URL`. Check everything before going online (it only reads, and
    prints no secrets):
 
    ```bash
    npm run check:mainnet
    ```
 
-   Then in Vercel: *Add New → Project*, import this repository a second time under another name,
+   Then in Vercel: *Add New → Project*, import this repository,
    open *Environment Variables*, paste the contents of `.env.mainnet`, and deploy.
    [vercel.json](../vercel.json) creates the database tables during the build. On Vercel, payments
    are settled after each USSD answer and deposits are picked up when their owner opens the history.
@@ -94,7 +94,8 @@ run side by side for a while) before the switch.
 - Who is on the invite list, and how many people (this sets the XLM needed).
 - Whether the default limits (25 per payment, 100 per day) are right.
 - Which USSD aggregator to apply to, and the budget for the code.
-- Where to host.
+- ~~Where to host~~: https://sauki-mainnet.vercel.app on Vercel and Neon, the only public site
+  (decided 2026-12-20).
 - ~~How to protect keys~~: server-encrypted signer for the beta, Google Cloud KMS later
   (decided 2026-12-17).
 

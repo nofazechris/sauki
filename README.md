@@ -14,31 +14,32 @@ PIN, and Sauki only says "successful" once Stellar has confirmed it.
 Built for **Stellar Hacks: Full Orbit 2026**. All of it was written during the submission period;
 the first commit is from 16 December 2026.
 
-### ▶ Try it now: [sauki-six.vercel.app/demo](https://sauki-six.vercel.app/demo)
+### ▶ Website: [sauki-mainnet.vercel.app](https://sauki-mainnet.vercel.app)
 
-No wallet to connect, no sign-up and no Nigerian SIM. The page gives you your own two test phone
-numbers and free test money, and every payment is a real Stellar Testnet transaction.
+Sauki is online on Stellar's main network as an invite-only closed beta.
+
+**Judges:** run it on your own computer with [one command](#how-to-run). You get a phone in your
+browser, two phone numbers and free test money, with no wallet, sign-up or Nigerian SIM.
 
 | | |
 |---|---|
-| **Network** | Stellar **Testnet** today, with real on-chain transactions ([verify them below](#verify-it-on-stellar)). **Mainnet closed beta** rails are built ([details](#closed-beta-on-mainnet)) |
+| **Network** | Stellar **mainnet** for the invite-only beta ([details](#closed-beta-on-mainnet)). The copy you run yourself uses Stellar's free test network, with [transactions you can verify](#verify-it-on-stellar) |
 | **Interface** | USSD menus (work on every GSM phone), plus a browser simulator at `/demo` that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
 | **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 187 automated tests, run by GitHub on every push |
 
-> **Honest status.** Everything in the Testnet demo is real: real Stellar accounts, real signed
-> transactions, real Horizon confirmations. Testnet tokens have no value. The mainnet closed beta
-> is **not live yet**: its code is built and tested, but it still needs XLM in the funding account,
-> a USSD short code from an aggregator and hosting ([what's left](#whats-left-before-real-money)).
+> **Honest status (20 December 2026).** The website, database and Stellar mainnet connection are
+> live, and sign-up is limited to invited numbers. **No mainnet payment has been made yet**: the
+> funding account is waiting for its first XLM. The payments you can check below were made on
+> Stellar's test network by the same code. `*384*78#` is a demo code that mobile networks don't
+> answer yet ([what's left](#whats-left-before-a-wider-launch)).
 
 ---
 
 ## How to run
 
-**Fastest:** open the [live demo](https://sauki-six.vercel.app/demo). Nothing to install.
-
-**On your own computer** you need Node.js 22.12 or newer and an internet connection, because it
-uses the real Stellar Testnet. You don't need a database server, a Stellar account or any secret.
+You need Node.js 22.12 or newer and an internet connection, because it
+makes real transactions on Stellar's test network (Testnet), where the money is free. You don't need a database server, a Stellar account or any secret.
 
 ```bash
 git clone https://github.com/nofazechris/sauki.git && cd sauki && npm install
@@ -67,7 +68,7 @@ Every setting is listed in the [configuration reference](#configuration-referenc
 
 ### The two-minute demo
 
-1. Open [the live demo](https://sauki-six.vercel.app/demo) (or `/demo` on your own copy). It shows
+1. With `npm run demo` running, open http://localhost:3000/demo. It shows
    two people, Amina and Tunde, with phone numbers made just for your browser. Click **Amina**,
    press the green key, choose `1`, then `1` Yes, and set PIN `2580`. A Stellar account is created
    for her number.
@@ -252,8 +253,8 @@ user sees that the payment is awaiting confirmation, and the background job sett
 ## Verify it on Stellar
 
 These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
-`successful` on Horizon. The last row was made on the [live site](https://sauki-six.vercel.app/demo)
-on 19 December 2026. The first four came from the automated live demo story
+`successful` on Horizon. The last row was made on 19 December 2026 on a hosted copy that has since been
+retired. The first four came from the automated live demo story
 (`npm run test:testnet`), which uses its own test USDC issuer. The fifth came from clicking
 through the browser demo.
 
@@ -264,7 +265,7 @@ through the browser demo.
 | **Payment by phone number**: 10 USDC from user A's account to user B's account | [`6fc2c269…5d74`](https://stellar.expert/explorer/testnet/tx/6fc2c269ba85548488614d71d7908d1b493efa831657d3fec0f600c20d8d5d74) |
 | **Payment to an outside Stellar address**: 1 XLM | [`3306adde…c23f`](https://stellar.expert/explorer/testnet/tx/3306adde2699b1843d027c331894b7b59b094669f1a8fb59c26ce45eea10c23f) |
 | **Browser demo payment**: 2.5 XLM between two numbers registered in `/demo` | [`f335ce2c…5950`](https://stellar.expert/explorer/testnet/tx/f335ce2c42d9509b960af8c7c8d7e81ae5e69c0118cd5955bd59c32966165950) |
-| **Live site payment**: 1.5 XLM between two numbers registered on the public demo | [`56154b49…3bf0`](https://stellar.expert/explorer/testnet/tx/56154b49a4369fe72ebe708813cca773f6506befb7dfcd45a3f9219ac44d3bf0) |
+| **Hosted copy payment**: 1.5 XLM between two numbers registered on it | [`56154b49…3bf0`](https://stellar.expert/explorer/testnet/tx/56154b49a4369fe72ebe708813cca773f6506befb7dfcd45a3f9219ac44d3bf0) |
 
 Each payment's source is the **sender's own account** (for example
 `GDABJYZDKYO2MXSHTKAT7V7PY5FSKCV46HMRKK6WASOXD5NN3YCQVMUZ`), not a shared Sauki wallet. To check
@@ -412,8 +413,8 @@ Rules the code follows, all covered by tests:
 
 ## Closed beta on mainnet
 
-The next step is a **small invite-only beta on Stellar mainnet** with real USDC, and limits small
-enough that a mistake costs little. The app-side work is done and tested:
+Sauki is online on Stellar mainnet as a **small invite-only beta** for real USDC and XLM, with
+limits small enough that a mistake costs little. These rails are built and tested:
 
 | Rail | What it does | Setting |
 |---|---|---|
@@ -423,7 +424,7 @@ enough that a mistake costs little. The app-side work is done and tested:
 | **Mainnet refusals** | The app won't start on mainnet with the Testnet signer, without a gateway secret, or with the browser simulator on unless it is locked by `SIMULATOR_ACCESS_KEY` | automatic |
 | **Server-encrypted signer** (beta) | Wallet keys encrypted on the server in their own table, under their own master key. On mainnet it runs only with written risk acceptance (`MAINNET_KEY_RISK_ACCEPTED`), invite-only sign-up, and every limit set and capped at 100 per payment and 500 per day | `SIGNER_PROVIDER=server-encrypted`, `npm run setup:mainnet` |
 | **Google Cloud KMS signer** (later) | One Ed25519 key inside Google Cloud KMS for each wallet, and one for the funding account. Private keys never leave Google. All the checks above still run before KMS is asked to sign | `SIGNER_PROVIDER=gcp-kms` ([setup](docs/GOOGLE-KMS.md)) |
-| **Landing page** | On mainnet it says "Closed beta" instead of "Testnet" and hides the demo | automatic |
+| **Landing page** | On mainnet it asks for an invite and never links to the locked demo phone | automatic |
 
 **How keys are protected, honestly:** Google Cloud KMS is the target. It keeps every user's key
 inside Google and costs about $0.06 per key per month
@@ -435,18 +436,17 @@ limits, and why moving to KMS comes before any public launch. The trade-off is e
 [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 
 **Want to join?** [Request an invite](https://github.com/nofazechris/sauki/issues/new?template=beta-invite.yml).
-The form is public, so leave your phone number out; we'll reply there when the beta opens.
+The form is public, so leave your phone number out; we'll reply there when a place opens.
 
-### What's left before real money
+### What's left before a wider launch
 
-1. `npm run setup:mainnet` and `npm run check:mainnet`, then XLM in the new funding account (about 2 XLM plus 2 XLM per
-   invited person).
+1. XLM in the funding account (about 2 XLM plus 2 XLM per invited person), then the first real
+   payment.
 2. A live USSD short code from an aggregator, approved by MTN, Airtel, Glo and 9mobile. Until
    then only the team uses mainnet, through the demo phone locked by `SIMULATOR_ACCESS_KEY`.
-3. Hosting with HTTPS, and a new Neon database for mainnet.
-4. Later, before any public launch: Google Cloud KMS ([steps](docs/GOOGLE-KMS.md)).
-5. Alerts for failed payments and a low funding balance.
-6. A legal check. Nigeria's SEC published draft digital-asset rules in August 2026. A team-only
+3. Later, before any public launch: Google Cloud KMS ([steps](docs/GOOGLE-KMS.md)).
+4. Alerts for failed payments and a low funding balance.
+5. A legal check. Nigeria's SEC published draft digital-asset rules in August 2026. A team-only
    beta is low risk; a public one needs legal advice or a licensed partner.
 
 Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
@@ -516,20 +516,19 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 
 | Part | Status |
 |---|---|
-| Stellar accounts, trustlines, payments, deposits | **Real** Testnet transactions, confirmed on Horizon |
+| Stellar accounts, trustlines, payments, deposits | **Real** Stellar transactions, confirmed on Horizon. The ones listed here are on Testnet |
 | Balances and history | **Real**: balances read live from Stellar; history from the database and Stellar's payment feed |
 | USSD menus and engine | **Real**: the same code serves the browser simulator and the gateway webhook |
 | Browser simulator | A **Testnet tool** that stands in for the phone network, so you choose the phone number |
 | "Get test funds" button | A **Testnet-only helper**: a throwaway outside wallet sends Testnet XLM and DEX-bought test USDC. It refuses to run on mainnet |
 | USSD short code | **Not live yet.** The gateway adapter is built, but no aggregator is contracted; `*384*78#` is a placeholder |
 | Signer | Testnet: **development signer** (encrypted keys in the database, clearly labelled, refuses mainnet). Mainnet beta: **server-encrypted signer** (same design, its own table and master key, allowed only with the closed-beta rules). Later: **Google Cloud KMS signer**, built and tested against a KMS stand-in that signs with real keys, but not yet run against a real Google account |
-| Mainnet | **Not live.** The closed-beta rails and mainnet setup script are built; no mainnet account has been funded yet. See [what's left](#whats-left-before-real-money) |
+| Mainnet | **Online, not yet funded.** The site, its database and the Stellar mainnet connection are live; no mainnet wallet or payment has been made yet. See [what's left](#whats-left-before-a-wider-launch) |
 | Cash in / cash out in naira | **Out of scope** for this MVP |
 
 ## Roadmap
 
-1. **Closed beta on mainnet** with invited users: XLM for the funding account, a live short
-   code, hosting.
+1. **Open the closed beta** to invited users: XLM for the funding account and a live short code.
 2. **Google Cloud KMS** for every wallet before any public launch.
 3. **Cash in and cash out** through licensed Stellar anchors (SEP-24), so users can turn naira
    into USDC and back.
@@ -547,7 +546,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 
 ## Hosting and a real gateway
 
-### Putting the Testnet demo online
+### Putting your own Testnet copy online
 
 For Vercel and Neon: run `npm run setup:dev -- .env.online`, add your
 Neon address to that file, import the repository in Vercel and paste the file into *Environment

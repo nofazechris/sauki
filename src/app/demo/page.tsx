@@ -17,8 +17,8 @@ export default function DemoPage() {
 
   return (
     <>
-      <SiteHeader testnet={network !== "public"} />
-      <main className="px-[max(5vw,16px)] pb-16 pt-6">
+      <SiteHeader demo={network !== "public"} />
+      <main className="px-[max(5vw,16px)] pb-16 pt-12">
         <div className="mx-auto max-w-[1240px]">
           <h1 className="text-[clamp(2rem,4vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">Dial it in your browser</h1>
           <p className="mt-3 max-w-[64ch] text-mute">
@@ -40,7 +40,7 @@ export default function DemoPage() {
           </div>
         </div>
       </main>
-      <SiteFooter testnet={network !== "public"} />
+      <SiteFooter demo={network !== "public"} />
     </>
   );
 }

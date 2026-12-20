@@ -8,13 +8,13 @@ const plexMono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "600"], var
 export const metadata: Metadata = {
   title: { default: "Sauki: dollars on any phone", template: "%s · Sauki" },
   description:
-    "Hold and send USDC on Stellar from any Nigerian mobile phone by dialling a USSD code. No app, no mobile data. Stellar Testnet demo.",
+    "Hold and send digital dollars (USDC) on Stellar from any Nigerian mobile phone by dialling a USSD code. No app, no mobile data.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0e0e0e",
+  themeColor: "#0b0b0c",
   colorScheme: "dark",
 };
 

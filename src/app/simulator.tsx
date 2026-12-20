@@ -181,7 +181,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
     <div className="grid items-start gap-x-14 gap-y-6 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_auto_1fr] lg:gap-y-8">
       {/* Who is dialling. First on phones, so the buttons sit right above the demo phone. */}
       {(testnet || needsKey) && (
-        <section className="border-t-[6px] border-ink pt-5 lg:col-start-2">
+        <section className="border-t border-line pt-6 lg:col-start-2">
           <h2 className="text-2xl font-extrabold tracking-tight">{testnet ? "Choose who is dialling" : "Unlock the phone"}</h2>
           {needsKey && (
             <label className="mt-4 block">
@@ -191,13 +191,13 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
                 autoComplete="off"
                 value={accessKey}
                 onChange={(e) => setAccessKey(e.target.value)}
-                className="mt-1 block w-full max-w-sm border border-line bg-panel px-3 py-2 font-mono outline-none focus-visible:border-ink"
+                className="mt-1 block w-full max-w-sm rounded-xl border border-line bg-panel px-4 py-3 font-mono outline-none focus-visible:border-ink"
               />
             </label>
           )}
           {testnet && (
             <>
-              <div className="mt-4 grid grid-cols-2 gap-px border border-line bg-line">
+              <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-line bg-line">
                 {DEMO_PEOPLE.map((p, i) => {
                   const number = demoNumbers[i] ?? "";
                   return (
@@ -237,7 +237,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
                   type="button"
                   onClick={getTestFunds}
                   disabled={!canDial || funding.busy}
-                  className="inline-flex min-h-12 items-center bg-ink px-5 font-semibold text-paper transition hover:bg-signal disabled:opacity-40"
+                  className="inline-flex min-h-12 items-center rounded-full bg-ink px-6 font-semibold text-paper transition hover:bg-signal hover:text-white disabled:opacity-40"
                 >
                   {funding.busy ? "Sending…" : canDial ? `Get test funds for ${phoneNumber}` : "Get test funds"}
                 </button>
@@ -357,7 +357,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
           href={`https://stellar.expert/explorer/${explorer}/tx/${lastRef}`}
           target="_blank"
           rel="noreferrer"
-          className="flex flex-wrap items-center justify-between gap-3 bg-signal px-5 py-4 text-white transition hover:bg-ink hover:text-paper lg:col-start-2"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#c9143a] px-5 py-4 text-white transition hover:bg-ink hover:text-paper lg:col-start-2"
         >
           <span>
             <span className="block font-bold">Payment confirmed on Stellar</span>
@@ -369,7 +369,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
 
       {/* Guide and session log */}
       <div className="flex flex-col lg:col-start-2">
-        <section className="border-t-[6px] border-ink pt-5">
+        <section className="border-t border-line pt-6">
           <h2 className="text-2xl font-extrabold tracking-tight">Run the demo</h2>
           {testnet ? (
             <>
@@ -395,7 +395,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
           )}
         </section>
 
-        <section className="mt-8 border-t-[6px] border-ink pt-5">
+        <section className="mt-8 border-t border-line pt-6">
           <h2 className="text-2xl font-extrabold tracking-tight">Session log</h2>
           {log.length === 0 ? (
             <p className="mt-3 text-mute">Each screen of the session appears here, newest first. PINs are masked.</p>

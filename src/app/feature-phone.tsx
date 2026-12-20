@@ -1,4 +1,19 @@
-const MENU = ["Welcome back", "1. Check balance", "2. Send money", "3. Receive money", "4. Transaction history", "5. My wallet address", "6. Account settings"];
+/** What the little screen shows. Lines hold about 23 characters, like the real handset. */
+export interface PhoneScreen {
+  lines: string[];
+  /** Index of the line shown as selected. */
+  selected?: number;
+  /** What has been typed so far, in the reply box. */
+  input?: string;
+  /** Before the call: the code being dialled, in large type. */
+  dialling?: string;
+}
+
+export const MAIN_MENU: PhoneScreen = {
+  lines: ["Welcome back", "1. Check balance", "2. Send money", "3. Receive money", "4. Transaction history", "5. My wallet address", "6. Account settings"],
+  selected: 2,
+};
+
 const KEYS: [string, string][] = [
   ["1", ""], ["2", "abc"], ["3", "def"],
   ["4", "ghi"], ["5", "jkl"], ["6", "mno"],
@@ -7,12 +22,17 @@ const KEYS: [string, string][] = [
 ];
 
 /**
- * A basic candybar phone showing the app's real main menu. Light from the upper left:
- * each form has a lit edge, a base and a shadow plane, and the phone casts a flat shadow.
+ * A basic candybar phone showing one of the app's real screens. Light from the upper left:
+ * each form has a lit edge, a base and a shadow plane.
  */
-export function FeaturePhone({ className = "" }: { className?: string }) {
+export function FeaturePhone({ className = "", screen = MAIN_MENU, pressed }: {
+  className?: string;
+  screen?: PhoneScreen;
+  /** The key lit up as if a finger were on it. */
+  pressed?: string;
+}) {
   return (
-    <svg viewBox="0 0 340 640" className={className} role="img" aria-label="A basic mobile phone showing the Sauki main menu">
+    <svg viewBox="38 14 254 594" className={className} role="img" aria-label="A basic mobile phone running the Sauki menu">
       <defs>
         <linearGradient id="fp-body" x1="0" x2="1">
           <stop offset="0" stopColor="#3a3c3f" />
@@ -31,9 +51,6 @@ export function FeaturePhone({ className = "" }: { className?: string }) {
         </clipPath>
       </defs>
 
-      {/* cast shadow */}
-      <path d="M78 612 C 150 640, 300 636, 332 600 L 300 570 L 90 590 Z" fill="#000" opacity="0.13" />
-
       {/* body, shadow plane, lit edge */}
       <rect x="40" y="16" width="250" height="590" rx="52" fill="url(#fp-body)" />
       <g clipPath="url(#fp-clip)">
@@ -51,19 +68,27 @@ export function FeaturePhone({ className = "" }: { className?: string }) {
       <g fontFamily="var(--font-plex-mono), ui-monospace, monospace" fontSize="12.2" fill="#1c2414">
         <text x="84" y="96" fontSize="10" opacity="0.65">NG Mobile</text>
         <text x="246" y="96" fontSize="10" opacity="0.65" textAnchor="end">▂▄▆</text>
-        {MENU.map((line, i) =>
-          i === 2 ? (
-            <g key={line}>
-              <rect x="80" y={102 + i * 21} width="170" height="19" fill="#1c2414" />
-              <text x="85" y={116 + i * 21} fill="#d9e3cf">{line}</text>
+        {screen.dialling !== undefined ? (
+          <text x="165" y="182" fontSize="24" fontWeight="600" textAnchor="middle">
+            {screen.dialling}
+          </text>
+        ) : (
+          screen.lines.map((line, i) => (
+            <g key={i}>
+              {i === screen.selected && <rect x="80" y={102 + i * 19.5} width="170" height="18" fill="#1c2414" />}
+              <text x="84" y={115 + i * 19.5} fontWeight={i === 0 ? 600 : 400} fill={i === screen.selected ? "#d9e3cf" : undefined}>
+                {line}
+              </text>
             </g>
-          ) : (
-            <text key={line} x="85" y={116 + i * 21} fontWeight={i === 0 ? 600 : 400}>
-              {line}
-            </text>
-          ),
+          ))
         )}
-        <text x="85" y="262" fontSize="10.5" opacity="0.7">Reply</text>
+        {screen.input !== undefined && (
+          <>
+            <rect x="80" y="222" width="170" height="23" fill="none" stroke="#1c2414" />
+            <text x="87" y="238" fontSize="13.5" fontWeight="600">{screen.input}_</text>
+          </>
+        )}
+        <text x="85" y="262" fontSize="10.5" opacity="0.7">{screen.dialling === undefined ? "Reply" : "Call"}</text>
         <text x="246" y="262" fontSize="10.5" opacity="0.7" textAnchor="end">Back</text>
       </g>
 
@@ -81,15 +106,16 @@ export function FeaturePhone({ className = "" }: { className?: string }) {
       {KEYS.map(([k, letters], i) => {
         const x = 64 + (i % 3) * 70;
         const y = 380 + Math.floor(i / 3) * 52;
+        const down = k === pressed;
         return (
-          <g key={k}>
-            <rect x={x} y={y} width="62" height="42" rx="12" fill="url(#fp-key)" />
+          <g key={k} transform={down ? "translate(0 1.5)" : undefined}>
+            <rect x={x} y={y} width="62" height="42" rx="12" fill={down ? "var(--signal)" : "url(#fp-key)"} />
             <rect x={x + 2} y={y + 1} width="58" height="2" rx="1" fill="#fff" opacity="0.12" />
             <text x={x + 31} y={y + 26} textAnchor="middle" fontFamily="var(--font-archivo), Arial, sans-serif" fontSize="17" fontWeight="600" fill="#f2f2f2">
               {k}
             </text>
             {letters && (
-              <text x={x + 31} y={y + 37} textAnchor="middle" fontFamily="var(--font-archivo), Arial, sans-serif" fontSize="7.5" fill="#a9abaf">
+              <text x={x + 31} y={y + 37} textAnchor="middle" fontFamily="var(--font-archivo), Arial, sans-serif" fontSize="7.5" fill={down ? "#fff" : "#a9abaf"}>
                 {letters}
               </text>
             )}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getConfig } from "@/server/config/env";
-import { FeaturePhone } from "./feature-phone";
-import { INVITE_URL, SiteFooter, SiteHeader } from "./site-chrome";
+import { DiallingPhone } from "./dialling-phone";
+import { INVITE_URL, RUN_URL, SiteFooter, SiteHeader } from "./site-chrome";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +39,7 @@ const FEATURES = [
   ["3", "Receive money", "Share your phone number with Sauki users, or your address with anyone on Stellar."],
   ["4", "See your history", "Every payment and deposit, with its status and a Stellar reference you can look up."],
   ["5", "Get your own address", "Your number has its own Stellar account. It isn't a line in someone else's wallet."],
-  ["6", "Check your account", "See your number, your wallet's status and which Stellar network you are on."],
+  ["6", "Check your account", "See your number, your wallet's status and when you joined."],
 ];
 
 const STEPS = [
@@ -59,13 +59,13 @@ const STEPS = [
     key: "2",
     title: "Send to a phone number",
     text: "Enter the number, pick USDC or XLM and the amount. The fee is shown before you confirm.",
-    screen: "Confirm payment\nSend 10.00 USDC\nTo +234 *** *** 9876\nNetwork fee: 0.00001 XLM (max 0.005)\n1. Confirm\n2. Cancel",
+    screen: "Confirm payment\nSend 10.00 USDC\nTo +234 *** *** 9876\nNetwork fee:\n0.00001 XLM (max 0.005)\n1. Confirm\n2. Cancel",
   },
   {
     key: "PIN",
     title: "Confirmed on Stellar",
     text: "Only after the network confirms it does the phone say successful, with a reference anyone can look up.",
-    screen: "Payment successful.\n10.00 USDC to +234 *** *** 9876\nRef: 36a1de2c777b9b7e…",
+    screen: "Payment successful.\n10.00 USDC to\n+234 *** *** 9876\nRef: 36a1de2c777b9b7e…",
   },
 ];
 
@@ -78,270 +78,248 @@ const SECURITY = [
   ["Deposits from anywhere", "Any Stellar wallet or exchange can pay your address. Deposits appear in your history on their own."],
 ];
 
-const PROOF_TX = "56154b49a4369fe72ebe708813cca773f6506befb7dfcd45a3f9219ac44d3bf0";
-
-const TESTNET_FACTS = [
-  ["Who", "Anyone, anywhere. No wallet, sign-up or Nigerian SIM needed."],
-  ["Money", "Free test USDC and XLM with no value. The accounts and payments are real Stellar Testnet records."],
-  ["How you dial", "On the demo phone in your browser."],
+const LIMITS = [
+  ["Who can join", "Invited Nigerian phone numbers"],
+  ["Per payment", "Up to 25 USDC or 25 XLM"],
+  ["Per day", "Up to 100 USDC and 100 XLM"],
 ];
 
-const MAINNET_FACTS = [
-  ["Who", "Invited phone numbers only."],
-  ["Money", "Real USDC and XLM, with a starting limit of 25 per payment and 100 a day for each."],
-  ["How you dial", "On your own phone, once Nigerian networks approve our live code."],
-];
-
-function questions(code: string): [string, string][] {
+function questions(code: string, testnet: boolean): [string, string][] {
   return [
     [
       `Can I dial ${code} on my own phone today?`,
-      "Not yet. It is a demo code that only the phone on this site answers. A live code has to be issued through a USSD provider and approved by the mobile networks. We will publish ours here when we have it.",
+      "Not yet. It is a demo code, so no mobile network answers it. A live code has to be issued through a USSD provider and approved by the networks. We will publish ours here when we have it.",
     ],
-    ["Is the money on this site real?", "No. The demo uses Stellar's test network, so the tokens are worth nothing. Everything else is the real thing: each payment is signed, sent and confirmed on Stellar."],
+    testnet
+      ? ["Is the money on this copy real?", "No. This copy runs on Stellar's test network, so its tokens are worth nothing. Each payment is still signed, sent and confirmed on Stellar."]
+      : ["Is the money real?", "Yes. Sauki runs on Stellar's main network with real USDC and XLM. That is why the beta is by invitation, with a limit on every account."],
+    [
+      "Can I try it without an invite?",
+      "Yes, on your own computer. The code is open, and one command starts a copy with free test money and a phone in your browser.",
+    ],
     ["What does a payment cost?", "The Stellar network fee is shown before you confirm, usually 0.00001 XLM and never more than 0.005 XLM. On a real phone, your mobile network may also charge for the USSD session."],
     ["What if the session drops halfway?", "Nothing is sent until you confirm with your PIN, and one payment can't go out twice. If Stellar is slow, Sauki says the payment is pending, never successful."],
     ["Can I change dollars to naira?", "Not yet. Cashing in and out needs licensed partners, and it comes after the closed beta."],
   ];
 }
 
+const H2 = "text-balance text-[clamp(2.1rem,4.6vw,3.7rem)] font-extrabold leading-[1.02] tracking-[-0.03em]";
+const PRIMARY = "inline-flex min-h-13 items-center justify-center rounded-full bg-signal px-7 font-semibold text-white transition hover:bg-ink hover:text-paper";
+const SECONDARY = "inline-flex min-h-13 items-center justify-center rounded-full border border-white/25 px-7 font-semibold transition hover:border-ink hover:bg-ink hover:text-paper";
+
 export default function Home() {
-  let network: string = "testnet";
+  let testnet = true;
   let code = "*384*78#";
   let demo = true;
   let demoCode = true;
   try {
     const config = getConfig();
-    network = config.stellar.network;
+    testnet = config.stellar.network !== "public";
     code = config.ussd.serviceCode;
     // While a browser phone answers the code, no mobile network does.
     demoCode = config.ussd.simulatorEnabled;
     // On mainnet the demo phone is private (access key), so the public page never links to it.
-    demo = config.ussd.simulatorEnabled && network !== "public";
+    demo = config.ussd.simulatorEnabled && testnet;
   } catch {
     // Unconfigured server: the landing page still renders; the demo page explains setup.
   }
-  const testnet = network !== "public";
+  const middle = code.lastIndexOf("*") > 0 ? code.lastIndexOf("*") : Math.ceil(code.length / 2);
+  const [left, right] = [code.slice(0, middle), code.slice(middle)];
+  const invite = (className: string) => (
+    <a href={INVITE_URL} target="_blank" rel="noreferrer" className={className}>
+      Request an invite
+    </a>
+  );
 
   return (
     <>
-      <SiteHeader testnet={testnet} demo={demo} />
+      <SiteHeader demo={demo} />
 
-      <main className="px-[max(5vw,16px)]">
-        {/* Hero */}
-        <section className="mx-auto grid max-w-[1240px] items-center gap-x-12 gap-y-8 pb-16 pt-10 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:pt-14">
-          <div>
-            <h1 className="max-w-[16ch] text-[clamp(2.2rem,5vw,3.4rem)] font-extrabold leading-[1.05] tracking-tight">
-              Send dollars from any phone in Nigeria. No app, no data.
-            </h1>
-            <p className="wide mt-8 text-[clamp(3rem,9vw,6.4rem)] font-black leading-none tracking-tight text-signal">{code}</p>
-            {demoCode && (
-              <p className="mt-4 max-w-[52ch] border-l-4 border-signal pl-4">
-                {testnet
-                  ? "This is a demo code. It works on the phone in your browser, not on a real network yet."
-                  : "This is a demo code. It doesn't work on a real network yet."}
-              </p>
-            )}
-            <p className="mt-6 max-w-[58ch] text-mute">
-              Sauki opens a Stellar account for a phone number, holds digital dollars (USDC), and pays other users by their number.
-              It uses the same kind of USSD menu Nigerians already dial for banking and airtime.
+      <main>
+        {/* Hero: the words, then the code in giant type with the phone standing in front of it. */}
+        <section className="relative overflow-x-clip px-[max(5vw,16px)] pt-14 md:pt-20">
+          <div className="mx-auto max-w-[1240px] text-center">
+            <p className="text-[15px] text-mute">
+              {testnet ? "This copy runs on test money" : "Closed beta on Stellar, by invitation"}
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              {demo && (
-                <Link href="/demo" className="inline-flex min-h-12 items-center bg-signal px-6 font-semibold text-white transition hover:bg-ink">
-                  Try the demo
-                </Link>
-              )}
-              <a href="#how" className="inline-flex min-h-12 items-center border-2 border-ink px-6 font-semibold transition hover:bg-ink hover:text-paper">
-                How it works
-              </a>
+            <h1 className="mx-auto mt-4 max-w-[15ch] text-balance text-[clamp(2.55rem,8vw,6.4rem)] font-extrabold leading-[0.95] tracking-[-0.045em]">
+              Send dollars from any phone.
+            </h1>
+            <p className="mx-auto mt-6 max-w-[46ch] text-balance text-[clamp(1.05rem,1.6vw,1.3rem)] leading-snug text-mute">
+              Sauki gives a Nigerian phone number its own dollar account on Stellar. Dial a code, pick a number, send. No app and no data.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              {demo ? <Link href="/demo" className={PRIMARY}>Try the demo</Link> : invite(PRIMARY)}
+              <a href="#how" className={SECONDARY}>See how it works</a>
             </div>
           </div>
-          <FeaturePhone className="mx-auto h-auto w-full max-w-[340px]" />
+
+          <div className="relative mx-auto mt-10 max-w-[1240px] md:mt-14">
+            <div aria-hidden className="absolute inset-x-0 top-[18%] -z-10 mx-auto h-[65%] max-w-[900px] rounded-full bg-signal/25 blur-[110px]" />
+            {/* Whole above the phone on small screens; on wide ones its two halves stand either side. */}
+            <p className="wide -mb-[0.16em] whitespace-nowrap text-center text-[18.5vw] font-black leading-none tracking-[-0.05em] text-signal lg:hidden">{code}</p>
+            <p aria-hidden className="wide absolute inset-x-0 top-[13%] hidden grid-cols-2 gap-x-[330px] whitespace-nowrap text-[min(13.2vw,11.4rem)] font-black leading-none tracking-[-0.05em] text-signal lg:grid">
+              <span className="text-right">{left}</span>
+              <span>{right}</span>
+            </p>
+            <DiallingPhone code={code} className="relative mx-auto w-[min(62vw,290px)]" />
+
+            <div className="relative mx-auto mt-2 max-w-[350px] rounded-3xl bg-ink p-5 text-paper shadow-2xl sm:p-6 lg:absolute lg:right-[3%] lg:top-[46%] lg:mt-0 lg:w-[300px] lg:rotate-[4deg]">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Payment sent</span>
+                <span className="text-sm text-black/60">Example</span>
+              </div>
+              <p className="wide mt-4 text-[2.6rem] font-black leading-none tracking-tight">10.00 <span className="text-[1.3rem]">USDC</span></p>
+              <dl className="mt-5 space-y-2.5 border-t border-dashed border-black/25 pt-4 text-[15px]">
+                {[["To", "+234 *** *** 9876"], ["Fee", "0.00001 XLM"], ["Status", "Confirmed on Stellar"]].map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4">
+                    <dt className="text-black/60">{k}</dt>
+                    <dd className="font-semibold">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+
+            {demoCode && (
+              <p className="relative mx-auto mt-6 max-w-[36ch] text-center text-[15px] text-mute lg:absolute lg:left-[3%] lg:top-[52%] lg:mt-0 lg:w-[250px] lg:text-left">
+                <b className="text-ink">{code} is a demo code.</b>{" "}
+                {testnet ? "It works on the phone in your browser, not on a mobile network yet." : "Mobile networks don't answer it yet. Our live code will be published here."}
+              </p>
+            )}
+          </div>
         </section>
 
-        {/* Features */}
-        <section id="features" className="mx-auto max-w-[1240px] border-t-[6px] border-ink py-12">
-          <h2 className="max-w-[24ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-            A dollar account in six menu options.
-          </h2>
-          <ol className="mt-10 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(([key, title, text]) => (
-              <li key={key} className="grid grid-cols-[3.25rem_minmax(0,1fr)] border-t border-line py-7">
-                <span className="wide text-[2.6rem] font-black leading-[0.9] tracking-tight text-signal" aria-hidden>
-                  {key}
-                </span>
-                <div>
-                  <h3 className="text-xl font-bold leading-tight">{title}</h3>
-                  <p className="mt-2 max-w-[40ch] text-mute">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
+        {/* Features: the real main menu, as one big phone screen. */}
+        <section id="features" className="px-[max(4vw,12px)] pt-24 md:pt-32">
+          <div className="mx-auto max-w-[1240px] overflow-hidden rounded-[2rem] bg-lcd text-lcd-ink md:rounded-[2.75rem]">
+            <div className="px-6 pb-8 pt-10 sm:px-10 md:px-14 md:pb-12 md:pt-16">
+              <h2 className={`${H2} max-w-[15ch]`}>A dollar account in six menu options.</h2>
+            </div>
+            <ol className="pb-4 md:pb-8">
+              {FEATURES.map(([key, title, text]) => (
+                <li
+                  key={key}
+                  className="group grid grid-cols-[2.2rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1 border-t border-lcd-ink/20 px-6 py-5 transition-colors hover:bg-lcd-ink hover:text-lcd sm:px-10 md:grid-cols-[3.5rem_minmax(0,1fr)_minmax(0,1.15fr)] md:px-14 md:py-6"
+                >
+                  <span className="font-mono text-[1.3rem] font-semibold md:text-[1.7rem]" aria-hidden>{key}.</span>
+                  <h3 className="font-mono text-[1.3rem] font-semibold leading-tight tracking-tight md:text-[1.7rem]">{title}</h3>
+                  <p className="col-start-2 max-w-[46ch] md:col-start-3">{text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
 
         {/* How it works */}
-        <section id="how" className="mx-auto max-w-[1240px] border-t-[6px] border-ink py-12">
-          <h2 className="max-w-[24ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-            From dialling to a confirmed payment in four steps.
-          </h2>
-          <div className="mt-10">
-            {STEPS.map((s) => (
-              <div key={s.title} className="grid gap-x-10 gap-y-4 border-t border-line py-8 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_minmax(0,19rem)]">
-                <p className="wide whitespace-nowrap text-[clamp(2rem,2.9vw,2.6rem)] font-black leading-none tracking-tight text-signal">{s.key ?? code}</p>
-                <div>
-                  <h3 className="text-xl font-bold">{s.title}</h3>
-                  <p className="mt-2 max-w-[48ch] text-mute">{s.text}</p>
-                </div>
-                <pre className="overflow-x-auto whitespace-pre-wrap bg-panel p-4 font-mono text-[13.5px] leading-snug">{s.screen}</pre>
-              </div>
-            ))}
+        <section id="how" className="px-[max(5vw,16px)] pt-24 md:pt-32">
+          <div className="mx-auto max-w-[1240px]">
+            <h2 className={`${H2} max-w-[17ch]`}>From dialling to a confirmed payment.</h2>
+            <ol className="mt-12 grid gap-x-5 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map((s) => (
+                <li key={s.title} className="flex flex-col">
+                  <div className="rounded-[1.75rem] bg-gradient-to-br from-[#343639] to-[#17181a] p-3 shadow-[inset_0_1px_0_rgb(255_255_255/0.14)]">
+                    <pre className="flex h-[218px] flex-col justify-between overflow-hidden whitespace-pre-wrap rounded-[1.1rem] bg-gradient-to-br from-[#d9e3cf] to-[#b9c7a8] p-4 font-mono text-[14px] leading-[1.45] text-lcd-ink">
+                      <span>{s.screen}</span>
+                      <span className="self-start rounded-md bg-lcd-ink px-2 py-0.5 text-[13px] font-semibold text-lcd">{s.key ?? code}</span>
+                    </pre>
+                  </div>
+                  <h3 className="mt-6 text-[1.35rem] font-bold leading-tight tracking-tight">{s.title}</h3>
+                  <p className="mt-2 max-w-[36ch] text-mute">{s.text}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
         {/* Why USSD */}
-        <section id="why" className="mx-auto max-w-[1240px] border-t-[6px] border-ink py-12">
-          <h2 className="max-w-[24ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-            Nigerians already know USSD. Millions still don&apos;t use mobile internet.
-          </h2>
-          <div className="mt-10">
-            {FIGURES.map((f) => (
-              <div key={f.value} className="grid gap-x-10 gap-y-2 border-t border-line py-7 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
-                <p className="wide text-[clamp(3rem,7vw,5rem)] font-black leading-none tracking-tight">{f.value}</p>
-                <div className="self-end">
-                  <p className="max-w-[52ch] text-lg">{f.text}</p>
-                  <a href={f.href} target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm text-mute underline-offset-4 hover:text-signal hover:underline">
+        <section id="why" className="px-[max(5vw,16px)] pt-24 md:pt-32">
+          <div className="mx-auto max-w-[1240px]">
+            <h2 className={`${H2} max-w-[21ch]`}>
+              Nigerians already know USSD. Millions still don&apos;t use mobile internet.
+            </h2>
+            <div className="mt-12 grid gap-px overflow-hidden rounded-[2rem] border border-line bg-line sm:grid-cols-2">
+              {FIGURES.map((f) => (
+                <div key={f.value} className="flex flex-col bg-panel p-7 md:p-10">
+                  <p className="wide text-[clamp(4rem,9.5vw,8rem)] font-black leading-[0.85] tracking-[-0.05em]">{f.value}</p>
+                  <p className="mt-7 max-w-[38ch] text-lg leading-snug">{f.text}</p>
+                  <a href={f.href} target="_blank" rel="noreferrer" className="mt-auto inline-block pt-5 text-sm text-mute underline decoration-white/25 underline-offset-4 hover:text-ink">
                     {f.source}
                   </a>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
 
         {/* Security */}
-        <section id="security" className="mx-auto max-w-[1240px] border-t-[6px] border-ink py-12">
-          <h2 className="max-w-[24ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-            A short code on the outside, a real Stellar account underneath.
-          </h2>
-          <dl className="mt-10 grid gap-x-10 sm:grid-cols-2">
-            {SECURITY.map(([title, text]) => (
-              <div key={title} className="border-t border-line py-6">
-                <dt className="text-lg font-bold">{title}</dt>
-                <dd className="mt-1.5 max-w-[52ch] text-mute">{text}</dd>
-              </div>
-            ))}
-          </dl>
+        <section id="security" className="px-[max(5vw,16px)] pt-24 md:pt-32">
+          <div className="mx-auto grid max-w-[1240px] gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <h2 className={H2}>A short code outside. A real Stellar account inside.</h2>
+              <p className="mt-6 max-w-[42ch] text-lg text-mute">
+                Balances are read from Stellar each time, and a payment is only called successful once the network confirms it.
+              </p>
+            </div>
+            <dl className="border-b border-line">
+              {SECURITY.map(([title, text]) => (
+                <div key={title} className="border-t border-line py-7">
+                  <dt className="text-[1.35rem] font-bold leading-tight tracking-tight">{title}</dt>
+                  <dd className="mt-2 max-w-[54ch] text-mute">{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </section>
 
-        {/* Testnet and mainnet */}
-        <section id="beta" className="mx-auto max-w-[1240px] border-t-[6px] border-ink py-12">
-          <h2 className="max-w-[24ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-            Try it on Testnet now. Real money comes by invitation.
-          </h2>
-          <div className="mt-10 grid gap-6 lg:grid-cols-2">
-            <Access title="Testnet" status="Open now" facts={TESTNET_FACTS} open>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                {demo && (
-                  <Link href="/demo" className="inline-flex min-h-12 items-center bg-signal px-6 font-semibold text-white transition hover:bg-ink hover:text-paper">
-                    Try the demo
-                  </Link>
-                )}
-                <a
-                  href={`https://stellar.expert/explorer/testnet/tx/${PROOF_TX}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-4 hover:text-signal"
-                >
-                  See a payment made on this site ↗
+        {/* Closed beta */}
+        <section id="beta" className="px-[max(4vw,12px)] pt-24 md:pt-32">
+          <div className="mx-auto grid max-w-[1240px] gap-x-16 gap-y-10 rounded-[2rem] bg-[#c9143a] px-6 py-10 text-white sm:px-10 md:rounded-[2.75rem] md:px-14 md:py-16 lg:grid-cols-2">
+            <div className="flex flex-col items-start">
+              <h2 className={`${H2} max-w-[12ch]`}>Real dollars, by invitation.</h2>
+              <p className="mt-6 max-w-[42ch] text-lg leading-snug">
+                We are opening Sauki to a few people at a time while we test with real payments. Ask for a place and tell us how you would use it.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                {invite("inline-flex min-h-13 items-center rounded-full bg-white px-7 font-semibold text-[#0b0b0c] transition hover:bg-[#0b0b0c] hover:text-white")}
+                <a href={RUN_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-13 items-center rounded-full border border-white/50 px-7 font-semibold transition hover:bg-white hover:text-[#0b0b0c]">
+                  Run it yourself
                 </a>
               </div>
-            </Access>
-            <Access title="Mainnet" status={testnet ? "Closed beta, not open yet" : "Closed beta"} facts={MAINNET_FACTS}>
-              <p className="max-w-[46ch] text-mute">
-                {testnet
-                  ? "The app is built and tested for it. Before we invite anyone, we still need the live USSD code, separate hosting and a funded account."
-                  : "Invitations go out in small groups while we test with real payments."}
-              </p>
-              <a
-                href={INVITE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-5 inline-flex min-h-12 items-center border-2 border-ink px-6 font-semibold transition hover:bg-ink hover:text-paper"
-              >
-                Request an invite ↗
-              </a>
-              <p className="mt-3 text-sm text-mute">Opens a short form on GitHub. Don&apos;t post your phone number there.</p>
-            </Access>
+              <p className="mt-4 max-w-[46ch] text-sm">The invite form opens on GitHub and is public, so don&apos;t post your phone number there.</p>
+            </div>
+            <dl className="self-center">
+              {LIMITS.map(([label, text]) => (
+                <div key={label} className="border-t border-white/35 py-5 last:border-b">
+                  <dt className="text-sm">{label}</dt>
+                  <dd className="mt-1 text-[1.35rem] font-bold leading-tight tracking-tight">{text}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
         {/* Questions */}
-        {testnet && (
-          <section id="questions" className="mx-auto max-w-[1240px] border-t-[6px] border-ink py-12">
-            <h2 className="text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">Questions</h2>
-            <dl className="mt-10">
-              {questions(code).map(([q, a]) => (
-                <div key={q} className="grid gap-x-10 gap-y-2 border-t border-line py-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-                  <dt className="max-w-[28ch] text-lg font-bold leading-snug">{q}</dt>
-                  <dd className="max-w-[60ch] text-mute">{a}</dd>
-                </div>
+        <section id="questions" className="px-[max(5vw,16px)] py-24 md:py-32">
+          <div className="mx-auto grid max-w-[1240px] gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <h2 className={H2}>Questions</h2>
+            <div className="border-b border-line">
+              {questions(code, testnet).map(([q, a]) => (
+                <details key={q} className="group border-t border-line">
+                  <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-4 text-[1.2rem] font-bold leading-snug tracking-tight [&::-webkit-details-marker]:hidden">
+                    {q}
+                    <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-signal transition-transform group-open:rotate-45" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+                      <path d="M10 3v14M3 10h14" />
+                    </svg>
+                  </summary>
+                  <p className="max-w-[62ch] pb-7 text-mute">{a}</p>
+                </details>
               ))}
-            </dl>
-          </section>
-        )}
-      </main>
-
-      {/* Demo band */}
-      {demo && (
-        <section className="bg-signal px-[max(5vw,16px)] py-14 text-white">
-          <div className="mx-auto flex max-w-[1240px] flex-col gap-6 md:flex-row md:items-end md:justify-between">
-            <div>
-              <h2 className="max-w-[22ch] text-[clamp(1.9rem,3.6vw,2.8rem)] font-extrabold leading-[1.05] tracking-tight">
-                Dial it in your browser.
-              </h2>
-              <p className="mt-3 max-w-[56ch] text-white/85">
-                The demo phone uses the same backend a mobile network would. Accounts, balances and payments are real Stellar{" "}
-                {network} activity you can check on a block explorer.
-              </p>
             </div>
-            <Link href="/demo" className="inline-flex min-h-12 shrink-0 items-center bg-white px-7 font-semibold text-[#0e0e0e] transition hover:bg-[#0e0e0e] hover:text-white">
-              Open the demo
-            </Link>
           </div>
         </section>
-      )}
+      </main>
 
-      <div className="pt-10">
-        <SiteFooter testnet={testnet} demo={demo} />
-      </div>
+      <SiteFooter demo={demo} />
     </>
-  );
-}
-
-/** One network's card: what it is, who it is for, and what to do next. */
-function Access({ title, status, facts, open = false, children }: {
-  title: string;
-  status: string;
-  facts: string[][];
-  open?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <article className={`flex flex-col bg-panel p-6 sm:p-8 ${open ? "outline outline-2 -outline-offset-2 outline-signal" : ""}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h3 className="wide text-[2rem] font-black leading-none tracking-tight">{title}</h3>
-        <p className={`font-semibold ${open ? "text-signal" : "text-mute"}`}>{status}</p>
-      </div>
-      <dl className="mb-7 mt-6">
-        {facts.map(([label, text]) => (
-          <div key={label} className="grid gap-x-6 gap-y-0.5 border-t border-line py-3.5 sm:grid-cols-[7.5rem_minmax(0,1fr)]">
-            <dt className="text-mute">{label}</dt>
-            <dd>{text}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-auto">{children}</div>
-    </article>
   );
 }
