@@ -7,9 +7,26 @@ import { useUssd } from "../use-ussd";
 const STORE = "sauki-phone-v1";
 type Setup = { number: string; key: string };
 
+// Safari throws on any use of localStorage when the visitor blocks cookies. The phone then works
+// until the page is closed, instead of not opening at all.
+let unsaved = "";
+
+function load(): string {
+  try {
+    return localStorage.getItem(STORE) ?? unsaved;
+  } catch {
+    return unsaved;
+  }
+}
+
 function save(setup: Setup | null) {
-  if (setup) localStorage.setItem(STORE, JSON.stringify(setup));
-  else localStorage.removeItem(STORE);
+  unsaved = setup ? JSON.stringify(setup) : "";
+  try {
+    if (setup) localStorage.setItem(STORE, unsaved);
+    else localStorage.removeItem(STORE);
+  } catch {
+    // Kept in memory only.
+  }
   window.dispatchEvent(new StorageEvent("storage", { key: STORE }));
 }
 
@@ -35,7 +52,7 @@ const nationalDigits = (number: string) => number.replace(/\D/g, "").replace(/^(
  * browsers never send to a server; it is removed from the address bar as soon as it is read.
  */
 export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: string; explorer: "public" | "testnet"; needsKey: boolean }) {
-  const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(STORE) ?? "", () => null);
+  const raw = useSyncExternalStore(subscribe, load, () => null);
   const setup = parse(raw);
   const [editing, setEditing] = useState(false);
 
@@ -43,13 +60,13 @@ export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: 
     const key = new URLSearchParams(window.location.hash.slice(1)).get("key");
     if (!key) return;
     window.history.replaceState(null, "", window.location.pathname);
-    save({ ...parse(localStorage.getItem(STORE)), key });
+    save({ ...parse(load()), key });
   }, []);
 
   const digits = nationalDigits(setup.number);
   const ussd = useUssd({ phoneNumber: `+234${digits}`, accessKey: needsKey ? setup.key : null });
 
-  if (raw === null) return <div className="fixed inset-0 bg-black" />;
+  if (raw === null) return <Opening />;
   const ready = digits.length === 10 && (!needsKey || setup.key !== "");
 
   return (
@@ -69,6 +86,22 @@ export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: 
       ) : (
         <SetupForm key={setup.key} setup={setup} needsKey={needsKey} onDone={() => setEditing(false)} />
       )}
+    </div>
+  );
+}
+
+/**
+ * What the server sends, so a slow connection shows something at once. The advice appears by CSS
+ * after a few seconds, because it is needed exactly when the scripts have not arrived.
+ */
+function Opening() {
+  return (
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-black px-8 text-center font-[-apple-system,BlinkMacSystemFont,'Helvetica_Neue',Arial,sans-serif] text-white">
+      <p className="text-[20px] font-semibold">Opening the Sauki phone…</p>
+      {/* Says to reload rather than linking here: a link would lose the key after the "#". */}
+      <p className="late mt-4 max-w-[320px] text-[15px] leading-snug text-white/70">
+        This is taking longer than it should. Switch from Wi-Fi to mobile data, or the other way round, then reload this page.
+      </p>
     </div>
   );
 }

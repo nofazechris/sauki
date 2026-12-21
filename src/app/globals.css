@@ -60,3 +60,14 @@ html {
     scroll-behavior: smooth;
   }
 }
+
+/* Shown only when something is still loading after six seconds. Works without scripts. */
+.late {
+  animation: late 0.3s 6s both;
+}
+@keyframes late {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
