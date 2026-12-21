@@ -1,8 +1,10 @@
+import { sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sharedSecretMatches } from "@/server/auth/shared-secret";
 import { getConfig, getSimulatorAccessKey } from "@/server/config/env";
 import { settleAfterResponse } from "@/server/after-response";
+import { getDb } from "@/server/db/client";
 import { getServices } from "@/server/services";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +15,19 @@ const body = z.object({
   phoneNumber: z.string().min(4).max(32),
   input: z.string().max(64),
 });
+
+/**
+ * The demo phone calls this as it opens. A server that has been idle needs a few seconds to start
+ * and reach the database, and this gets that done before the first dial. It says nothing back.
+ */
+export async function GET() {
+  try {
+    await Promise.all([getServices(), getDb().then((db) => db.execute(sql`select 1`))]);
+  } catch {
+    // The dial itself reports any problem.
+  }
+  return new Response(null, { status: 204 });
+}
 
 /**
  * Browser USSD simulator endpoint (PRD §14.2). It calls the SAME engine and services as the

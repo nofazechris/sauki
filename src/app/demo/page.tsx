@@ -3,7 +3,9 @@ import { getConfig, getSimulatorAccessKey } from "@/server/config/env";
 import { SiteFooter, SiteHeader } from "../site-chrome";
 import { Simulator } from "../simulator";
 
-export const dynamic = "force-dynamic";
+// Ready-made and served from the visitor's nearest location, then refreshed in the background.
+// It only depends on the server's settings, never on who is asking.
+export const revalidate = 300;
 export const metadata: Metadata = { title: "Demo" };
 
 export default function DemoPage() {

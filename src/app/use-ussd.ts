@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type UssdScreen = { type: "CON" | "END"; message: string };
 export type LogEntry = { id: number; input: string; screen: UssdScreen; secret: boolean };
@@ -15,6 +15,11 @@ export function useUssd({ phoneNumber, accessKey }: { phoneNumber: string; acces
   const [lastRef, setLastRef] = useState<string | null>(null);
   const session = useRef<{ id: string; phoneNumber: string } | null>(null);
   const logId = useRef(0);
+
+  // Wake the server while the caller is still typing, so the first dial isn't the slow one.
+  useEffect(() => {
+    void fetch("/api/simulator", { cache: "no-store" }).catch(() => undefined);
+  }, []);
 
   async function send(text: string) {
     const current = session.current;

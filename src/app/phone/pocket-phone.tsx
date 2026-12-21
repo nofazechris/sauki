@@ -53,7 +53,7 @@ export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: 
   const ready = digits.length === 10 && (!needsKey || setup.key !== "");
 
   return (
-    <div className="fixed inset-0 bg-black pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-white">
+    <div className="fixed inset-0 bg-black font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Display','Helvetica_Neue',Arial,sans-serif] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-white">
       {ready && !editing ? (
         <Dialler
           serviceCode={serviceCode}

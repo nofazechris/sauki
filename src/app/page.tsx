@@ -3,7 +3,9 @@ import { getConfig } from "@/server/config/env";
 import { DiallingPhone } from "./dialling-phone";
 import { INVITE_URL, RUN_URL, SiteFooter, SiteHeader } from "./site-chrome";
 
-export const dynamic = "force-dynamic";
+// Ready-made and served from the visitor's nearest location, then refreshed in the background.
+// It only depends on the server's settings, never on who is asking.
+export const revalidate = 300;
 
 const FIGURES = [
   {
