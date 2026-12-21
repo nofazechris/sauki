@@ -58,7 +58,8 @@ keeps existing values.
 
 | Page | What it is |
 |---|---|
-| http://localhost:3000/demo | The USSD demo phone |
+| http://localhost:3000/demo | The USSD demo phone, drawn as an iPhone |
+| http://localhost:3000/phone | The same phone full screen, for opening on a real phone |
 | http://localhost:3000 | Landing page |
 | http://localhost:3000/api/health | Database and Stellar connection status |
 
@@ -70,7 +71,8 @@ Every setting is listed in the [configuration reference](#configuration-referenc
 
 1. With `npm run demo` running, open http://localhost:3000/demo. It shows
    two people, Amina and Tunde, with phone numbers made just for your browser. Click **Amina**,
-   press the green key, choose `1`, then `1` Yes, and set PIN `2580`. A Stellar account is created
+   enter `*384*78#` on the phone and press the green button. Reply `1`, then `1` for Yes, and set
+   PIN `2580`. A Stellar account is created
    for her number.
 2. Click **Tunde** and register the same way with PIN `7391`.
 3. Choose Amina and press **Get test funds**. A separate "outside" Testnet wallet sends her real
@@ -569,6 +571,7 @@ src/
   app/                      Next.js pages and HTTP routes
     page.tsx                Landing page
     demo/page.tsx           USSD phone simulator (/demo)
+    phone/page.tsx          The same phone full screen, for a real phone (/phone)
     api/ussd/[provider]/    Gateway webhook (form adapter at /api/ussd/form)
     api/simulator/          Simulator endpoint (same engine) and Testnet test funds
     api/health/             Database and Horizon status

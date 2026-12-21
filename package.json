@@ -24,6 +24,7 @@
     "setup:mainnet": "tsx scripts/setup-mainnet.ts",
     "check:mainnet": "tsx scripts/check-mainnet.ts",
     "ussd": "tsx scripts/ussd.ts",
+    "phone:link": "tsx scripts/phone-link.ts",
     "demo:reset": "tsx scripts/demo-reset.ts",
     "kms:address": "tsx scripts/kms-address.ts",
     "clean:appledouble": "find . -name '._*' -not -path './.git/*' -delete"
@@ -45,11 +46,13 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.8",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.17.0",
     "eslint-config-next": "^16.5.2",
+    "qrcode": "^1.5.4",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",

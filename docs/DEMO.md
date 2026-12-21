@@ -1,7 +1,7 @@
 # Demo video: script and shot list (about 1 minute 45 seconds)
 
 Two kinds of clips: **you talking to the camera**, and a **screen recording of your phone** using
-the locked demo phone at https://sauki-mainnet.vercel.app/demo, with real XLM.
+the locked demo phone at https://sauki-mainnet.vercel.app/phone, with real XLM.
 
 **Record this only after the first real payment has worked.** Until then it is a draft.
 
@@ -32,19 +32,20 @@ the locked demo phone at https://sauki-mainnet.vercel.app/demo, with real XLM.
 
 ## Record the phone screen
 
-1. Turn on Do Not Disturb. Open https://sauki-mainnet.vercel.app/demo and unlock the phone **before**
-   you start recording, so the access key is never on screen. Choose PINs you use nowhere else.
+1. Turn on Do Not Disturb. Run `npm run phone:link` on the computer and point your phone's camera
+   at the code. Enter your number and open the phone **before** you start recording, so the access
+   key is never on screen. Choose PINs you use nowhere else.
 2. Start the screen recording. iPhone: Control Centre, then the record button. Android: Quick
    Settings, then Screen record.
 3. Follow these steps slowly, and wait two seconds on each result. Mistakes and waiting can be cut.
 
    | Step | Tap | Keys |
    |---|---|---|
-   | First account | First invited number, green key | `1`, `1`, its PIN twice |
-   | Second account, after the first is ready | Second invited number, green key | `1`, `1`, its PIN twice |
-   | Send | First number, green key | `2`, PIN, `2`, `1`, the second number, `1`, `2` for XLM, `0.2`, `1`, PIN |
-   | Proof | **View on explorer**, wait, then go back | |
-   | Balance | Second number, green key | `2`, its PIN, `1` |
+   | First account | `*384*78#`, green button | `1`, `1`, its PIN twice |
+   | Second account, after the first is ready | Change the number at the bottom, then `*384*78#`, green button | `1`, `1`, its PIN twice |
+   | Send | Change back to the first number, `*384*78#`, green button | `2`, PIN, `2`, `1`, the second number, `1`, `2` for XLM, `0.2`, `1`, PIN |
+   | Proof | **Dismiss**, then **View payment on Stellar**, wait, then go back | |
+   | Balance | Change to the second number, `*384*78#`, green button | `2`, its PIN, `1` |
 
 4. Record a second short clip: the landing page, scrolling slowly from the top to the red closed beta card.
 

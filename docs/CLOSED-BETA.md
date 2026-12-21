@@ -83,6 +83,8 @@ run side by side for a while) before the switch.
    [vercel.json](../vercel.json) creates the database tables during the build. On Vercel, payments
    are settled after each USSD answer and deposits are picked up when their owner opens the history.
    Open `/demo` on the new site and type `SIMULATOR_ACCESS_KEY` to unlock the phone.
+   To use it full screen on your own phone, run `npm run phone:link` and point the camera at the code.
+   It holds the access key, so never film or share it.
 7. **Monitoring.** Watch for failed payments, a low funding balance and repeated PIN lockouts.
    Audit events are already recorded.
 8. **Legal check.** Holding user funds may fall under SEC and CBN digital-asset rules (see
