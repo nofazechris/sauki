@@ -134,8 +134,8 @@ export function Dialler({ serviceCode, ussd, notReady, explorer, footer }: {
       <div className="shrink-0 pt-[2.2cqh]">{footer}</div>
 
       {/* USSD alert. Always mounted, because iOS needs the reply box to exist when the call is tapped. */}
-      <div className={`absolute inset-0 flex justify-center bg-black/45 pt-[13cqh] transition-opacity duration-150 ${open ? "" : "pointer-events-none opacity-0"}`} aria-hidden={!open}>
-        <div role="dialog" aria-label="USSD message" className="flex max-h-[62cqh] w-[min(82cqw,330px)] flex-col self-start overflow-hidden rounded-[14px] bg-[#252528]/95 shadow-2xl backdrop-blur-xl">
+      <div className={`absolute inset-0 flex justify-center bg-black/45 pt-[calc(var(--room)*0.13)] [--room:min(100cqh,var(--seen,100cqh))] transition-opacity duration-150 ${open ? "" : "pointer-events-none opacity-0"}`} aria-hidden={!open}>
+        <div role="dialog" aria-label="USSD message" className="flex max-h-[calc(var(--room)*0.82)] w-[min(82cqw,330px)] flex-col self-start overflow-hidden rounded-[14px] bg-[#252528]/95 shadow-2xl backdrop-blur-xl">
           <p aria-live="polite" className={`min-h-0 overflow-y-auto whitespace-pre-wrap px-5 pt-5 text-[15.5px] leading-[1.36] [overflow-wrap:anywhere] ${busy ? "pb-5 text-center text-white/70" : canReply ? "pb-3" : "pb-5"}`}>
             {busy ? "USSD code running…" : (notice ?? screen?.message)}
           </p>

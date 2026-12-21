@@ -71,3 +71,13 @@ html {
     opacity: 0;
   }
 }
+
+/* /phone fills a real phone's screen, so the page behind it must not scroll or bounce. */
+html:has(.phone-screen),
+body:has(.phone-screen) {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  scroll-behavior: auto;
+  background: #000;
+}

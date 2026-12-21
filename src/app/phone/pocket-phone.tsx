@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Dialler } from "../iphone";
+import { fitToScreen } from "./fit-to-screen";
 import { useUssd } from "../use-ussd";
 
 const STORE = "sauki-phone-v1";
@@ -70,7 +71,7 @@ export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: 
   const ready = digits.length === 10 && (!needsKey || setup.key !== "");
 
   return (
-    <div className="fixed inset-0 bg-black font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Display','Helvetica_Neue',Arial,sans-serif] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-white">
+    <Screen>
       {ready && !editing ? (
         <Dialler
           serviceCode={serviceCode}
@@ -86,6 +87,20 @@ export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: 
       ) : (
         <SetupForm key={setup.key} setup={setup} needsKey={needsKey} onDone={() => setEditing(false)} />
       )}
+    </Screen>
+  );
+}
+
+/** Exactly the part of the real phone's screen that can be seen. See fit-to-screen.ts. */
+function Screen({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => (ref.current ? fitToScreen(ref.current) : undefined), []);
+  return (
+    <div
+      ref={ref}
+      className="phone-screen fixed inset-x-0 top-0 h-[var(--screen,100dvh)] translate-y-[var(--shift,0px)] overflow-hidden bg-black font-[-apple-system,BlinkMacSystemFont,'SF_Pro_Display','Helvetica_Neue',Arial,sans-serif] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-white"
+    >
+      {children}
     </div>
   );
 }
@@ -96,7 +111,7 @@ export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: 
  */
 function Opening() {
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center bg-black px-8 text-center font-[-apple-system,BlinkMacSystemFont,'Helvetica_Neue',Arial,sans-serif] text-white">
+    <div className="phone-screen fixed inset-0 flex flex-col items-center justify-center bg-black px-8 text-center font-[-apple-system,BlinkMacSystemFont,'Helvetica_Neue',Arial,sans-serif] text-white">
       <p className="text-[20px] font-semibold">Opening the Sauki phone…</p>
       {/* Says to reload rather than linking here: a link would lose the key after the "#". */}
       <p className="late mt-4 max-w-[320px] text-[15px] leading-snug text-white/70">
