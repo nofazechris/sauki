@@ -15,6 +15,7 @@ import { formUrlEncodedAdapter, latestInput } from "@/server/ussd/adapters";
 import { UssdEngine } from "@/server/ussd/engine";
 import { NOT_REGISTERED } from "@/server/ussd/flows/send";
 import { USSD_MAX_CHARS } from "@/server/ussd/text";
+import type { StellarNetwork } from "@/server/stellar/network";
 import type { UssdResponse } from "@/server/ussd/types";
 import { RegistrationService } from "@/server/users/registration";
 import { UserRepository } from "@/server/users/user-repository";
@@ -48,6 +49,7 @@ describe("USSD engine", () => {
   let seq = 0;
   /** Closed-beta invite list for the engine; null means open registration. */
   let invited: Set<string> | null = null;
+  let network: StellarNetwork = "testnet";
 
   beforeEach(async () => {
     ({ db, close } = await createTestDb());
@@ -79,13 +81,16 @@ describe("USSD engine", () => {
       payments,
       access: { canRegister: (e164: string) => invited === null || invited.has(e164) },
       pinPolicy: { minLength: 4, maxLength: 6 },
-      network: "testnet",
+      get network() {
+        return network;
+      },
       log: () => {},
       clock,
     });
   });
   afterEach(async () => {
     invited = null;
+    network = "testnet";
     await close();
   });
 
@@ -123,6 +128,18 @@ describe("USSD engine", () => {
         type: "CON",
         message: "Welcome to Sauki\n1. Create account\n2. Login\n3. Help",
       });
+    });
+
+    it("says in Help whether the money is real", async () => {
+      const help = async () => {
+        const s = dial(A);
+        await s.start();
+        return (await s.send("3")).message;
+      };
+      expect(await help()).toMatch(/Testnet demo/);
+      network = "public";
+      expect(await help()).toMatch(/real money/);
+      expect(await help()).not.toMatch(/test/i);
     });
 
     it("registers through USSD and creates the user's own wallet", async () => {

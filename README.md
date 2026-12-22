@@ -153,8 +153,9 @@ opt-in: it creates real Testnet wallets and runs the whole demo story, printing 
 - **Most Nigerians can't use crypto apps.** About **140 million** people live under mobile
   broadband coverage but don't use mobile internet, mostly because smartphones and data cost too
   much (GSMA). Basic phones are the main device for **40% of Nigerian women**.
-- **People want dollars.** Nigeria received about **$92.1 billion** in crypto in one year (July
-  2024 to June 2025), the most in Sub-Saharan Africa. Chainalysis found that stablecoin inflows
+- **People want dollars.** Nigeria recorded about **$38.1 billion** of crypto activity in one year
+  (July 2025 to June 2026) and ranks **third in the world** for grassroots adoption. In its 2025
+  report, Chainalysis found that stablecoin inflows
   rise as the naira falls. But stablecoin wallets assume a smartphone and data.
 - **Nigerians already know USSD.** Banks run USSD codes such as `*737#` and `*894#`. The
   CBN reports **669.55 million** USSD transactions in 2025, up 20.89%. People already know how
@@ -460,7 +461,7 @@ Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 | Active mobile lines | about 200 million (Sept 2026) | NCC |
 | Covered by mobile broadband but not using it | about 140 million people | GSMA |
 | USSD banking transactions | 669.55 million in 2025, +20.89% | CBN 2025 Annual Report, as reported |
-| Crypto received | about $92.1 billion (Jul 2024 – Jun 2025), top in Sub-Saharan Africa | Chainalysis 2025 |
+| Crypto activity | about $38.1 billion (Jul 2025 – Jun 2026), third in the world for grassroots adoption | Chainalysis 2026 |
 | Adults financially excluded | 21% | EFInA 2026 |
 
 Links to every source are in [docs/MARKET.md](docs/MARKET.md).
@@ -471,7 +472,7 @@ falling naira; and people with feature phones or no data (basic phones are the m
 40% of Nigerian women).
 
 **Why Nigeria first:** the habit (USSD payments), the need (dollar savings) and the size
-(Africa's largest crypto market) meet in one country. Ghana, Kenya and South Africa use USSD too;
+(one of Africa's two largest crypto markets) meet in one country. Ghana, Kenya and South Africa use USSD too;
 adding a country is a small change in [src/server/phone/countries.ts](src/server/phone/countries.ts).
 
 **What it costs:**

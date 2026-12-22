@@ -5,9 +5,9 @@ import type { StateHandler } from "@/server/ussd/types";
  * Welcome, registration and login (PRD §6). The phone number always comes from the
  * session (the network), never from typed input.
  */
-const HELP =
-  "Sauki: send and receive digital dollars (USDC) and XLM from any phone. " +
-  "This is a Testnet demo: balances are test tokens with no value.";
+const HELP = "Sauki: send and receive digital dollars (USDC) and XLM from any phone. ";
+const HELP_TESTNET = "This is a Testnet demo: balances are test tokens with no value.";
+const HELP_MAINNET = "This is a closed beta with real money: send small amounts only.";
 
 export const NOT_INVITED = "Sauki is in closed beta. This number is not on the invite list yet.";
 
@@ -36,7 +36,7 @@ export const onboardingStates: Record<string, StateHandler> = {
       label: "Login",
       select: async (ctx) => ((await ctx.deps.users.findByPhone(ctx.phone.e164)) ? goto("LOGIN_PIN") : end(MSG.notRegistered)),
     },
-    { label: "Help", select: () => end(HELP) },
+    { label: "Help", select: (ctx) => end(HELP + (ctx.deps.network === "testnet" ? HELP_TESTNET : HELP_MAINNET)) },
   ]),
 
   REG_CONFIRM: menu("none", (ctx) => `Create an account for\n${ctx.phone.e164}?`, [

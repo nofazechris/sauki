@@ -24,13 +24,13 @@ const FIGURES = [
     value: "669M",
     text: "bank transactions were made over USSD in 2025, 21% more than the year before.",
     source: "CBN 2025 Annual Report, as reported",
-    href: "https://guardian.ng/opinion/editorial/consumers-should-not-be-punished-for-failed-ussd-transactions/",
+    href: "https://leadership.ng/e-payments-hit-n3-46quadrillion-amid-143-4m-pan-african-transactions-cbn/",
   },
   {
-    value: "$92B",
-    text: "in crypto reached Nigerians in a year, the most in Sub-Saharan Africa. Stablecoin inflows rise as the naira falls.",
-    source: "Chainalysis, July 2024 – June 2025",
-    href: "https://www.chainalysis.com/reports/2025-geography-of-cryptocurrency-report/",
+    value: "$38B",
+    text: "of crypto activity in a year. Nigeria ranks third in the world for grassroots crypto adoption.",
+    source: "Chainalysis, July 2025 – June 2026",
+    href: "https://www.chainalysis.com/blog/sub-saharan-africa-crypto-adoption-2026/",
   },
 ];
 

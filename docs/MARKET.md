@@ -9,7 +9,7 @@ primary report before quoting a number publicly.
 Nigeria has **over 200 million active mobile lines**. Yet about **140 million people live under
 mobile broadband coverage and still do not use mobile internet**, mostly because smartphones
 and data cost too much. USSD already carries **hundreds of millions of banking transactions a
-year**. Nigeria also leads Sub-Saharan Africa in crypto use, and stablecoin demand tracks the
+year**. Nigeria also ranks third in the world for grassroots crypto adoption, and stablecoin demand tracks the
 naira's fall. Digital dollars over USSD, which works on any phone with no data, sit right
 where these trends meet.
 
@@ -22,7 +22,7 @@ where these trends meet.
 | Smartphone internet use | GSMA said in early 2025 that only ~19% of Nigerians use mobile internet on a smartphone, plus ~8% on smart feature phones | [Nairametrics](https://nairametrics.com/2025/02/03/mobile-internet-usage-60-of-nigerians-with-4g-coverage-dont-use-mobile-internet-gsma/) |
 | Rural vs urban | 33% of rural adults use mobile internet vs 66% urban (2025 survey; other write-ups give 28% / 61%) | [Innovation Village](https://innovation-village.com/gsma-warns-growing-device-costs-deepen-nigerias-mobile-internet-usage-gap/) |
 | USSD banking volume | 669.55 million USSD transactions in 2025, +20.89% (CBN 2025 Annual Report, as reported). That is about 1.4% of all 47.9 billion e-payments that year, so USSD is widely used but not the main channel. 2023: 630.6m transactions worth ₦4.84 trillion | 2025: [Leadership](https://leadership.ng/e-payments-hit-n3-46quadrillion-amid-143-4m-pan-african-transactions-cbn/); 2023: [Guardian editorial](https://guardian.ng/opinion/editorial/consumers-should-not-be-punished-for-failed-ussd-transactions/) |
-| Crypto activity | ~$92.1 billion received on-chain (July 2024 – June 2025), most in Sub-Saharan Africa and about 3× South Africa. Ranked 6th in Chainalysis' 2025 global adoption index | [Chainalysis 2025](https://www.chainalysis.com/reports/2025-geography-of-cryptocurrency-report/), [Chainalysis blog](https://www.chainalysis.com/blog/subsaharan-africa-crypto-adoption-2025/), [TechNext](https://technext24.com/2025/09/12/nigeria-fuels-ssa-205bn-crypto-surge/) |
+| Crypto activity | $38.1 billion (July 2025 – June 2026), down 3%; second in Sub-Saharan Africa after South Africa ($39.3 billion). Third in Chainalysis' 2026 grassroots adoption index. The 2025 report gave ~$92.1 billion for July 2024 – June 2025, which doesn't fit a 3% fall, so never quote the two together | [Chainalysis 2026](https://www.chainalysis.com/blog/sub-saharan-africa-crypto-adoption-2026/), [Chainalysis 2025](https://www.chainalysis.com/reports/2025-geography-of-cryptocurrency-report/), [Chainalysis blog](https://www.chainalysis.com/blog/subsaharan-africa-crypto-adoption-2025/), [TechNext](https://technext24.com/2025/09/12/nigeria-fuels-ssa-205bn-crypto-surge/) |
 | Why stablecoins | Chainalysis found small-to-medium stablecoin inflows in Nigeria track naira depreciation in near real time | [Chainalysis blog](https://www.chainalysis.com/blog/subsaharan-africa-crypto-adoption-2025/) |
 | Financial exclusion | 21% of adults financially excluded (EFInA A2F 2026); 53% in the poorest fifth vs 1% in the richest | [Vanguard](https://www.vanguardngr.com/2026/09/nigerias-financial-exclusion-falls-to-21-as-poverty-deepens-gap-efina/), [allAfrica](https://allafrica.com/stories/202609170107.html) |
 
