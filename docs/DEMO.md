@@ -6,22 +6,22 @@ created on camera, by a number that has never used Sauki.
 
 ## The script
 
-About 395 words: 2:40 of talking, plus room for the demo to breathe.
+About 380 words. Two and a half to three minutes, depending on how fast you speak.
 
-| # | Time | On screen | Say |
-|---|---|---|---|
-| 1 | 0:00 | Your face | "Hey, my name is Chris. People know me as No Faze Chris, and I built Sauki for Stellar Hacks: Full Orbit." |
-| 2 | 0:08 | Your face, with the numbers as large captions | "Nigeria ranks **third in the world** for grassroots crypto adoption. In just one year, we recorded over **38 billion dollars** in crypto activity. But to be part of that, you need a smartphone, an app, and internet. And about **140 million** Nigerians live where there is mobile internet, and still don't use it." |
-| 3 | 0:30 | Your face | "So what do we do? We dial a code. In 2025 alone, Nigerians made over **669 million** USSD transactions. That's up almost 21 percent. No app. No data. So I asked myself: why can't sending digital dollars be that easy?" |
-| 4 | 0:47 | Landing page, then your face | "That's why I built Sauki. In Hausa, it means *ease*. Sauki gives your phone number its own Stellar account. You dial a code, pick a number, enter your PIN, and the money moves. It's made for people with no app and no internet." |
-| 5 | 1:05 | Hold up a paper with `*384*78#` written on it, then push it towards the camera | "I believe offline payments are the next big step for crypto. So let me show you." |
-| 6 | 1:11 | Phone: dial, **Create account**, set a PIN | "I dial star 384 star 78 hash. This number has never used Sauki, so I choose Create account, and I set my PIN. And that's it. This phone number now has its own Stellar account." |
-| 7 | 1:31 | Phone: dial again, log in, **Send money**, the confirm screen | "Now I dial again, log in, and choose Send money. I type a phone number, not a long wallet address. I pick XLM, but digital dollars work the same way. I check the details, and confirm with my PIN." |
-| 8 | 1:52 | Phone: **Payment successful**, then the payment on Stellar | "Payment successful. Sauki only says that after Stellar confirms it. And here it is on the blockchain. Real money, and anyone can check it." |
-| 9 | 2:06 | Simple diagram: phone → Sauki → Stellar | "So how does it work? Your reply goes to Sauki's server. It checks your PIN, signs with your own account's encrypted key, and sends the payment to Stellar. Stellar settles it in seconds, for a tiny fee. And if the person isn't on Sauki yet, it tells you before any money moves." |
-| 10 | 2:28 | Your face | "What you just saw is our demo phone, running on the real Stellar network. The next step is getting the code onto the mobile networks, so it works from any SIM in Nigeria." |
-| 11 | 2:42 | Your face, then the GitHub page and the closed beta card | "Sauki is open source, so you can run it yourself today with free test money. Or go to the website and request an invite to the mainnet beta." |
-| 12 | 2:53 | Your face, then the end card | "I'm No Faze Chris, and this is Sauki. Dollars, with ease." |
+| # | On screen | Say |
+|---|---|---|
+| 1 | Your face, with the name card | "Hey, my name is Chris. People know me as NoFazeChris, and I built Sauki for Stellar Hacks: Full Orbit." |
+| 2 | Your face beside the big numbers | "Nigeria is third in the world for grassroots crypto adoption. Over 38 billion dollars in crypto activity, in a single year. But there's a catch. To be part of it, you need a smartphone, an app, and internet. And about 140 million Nigerians live where there's mobile internet, and still don't use it." |
+| 3 | Animated basic phone, "669M+", then your face | "So how do we move money without internet? We dial a code. In 2025, Nigerians made over 669 million USSD transactions. That's up almost 21 percent. No app. No data. So I asked myself: what if sending digital dollars was that easy?" |
+| 4 | Logo and mascot, then the steps | "That's Sauki. In Hausa, it means ease. It gives your phone number its own Stellar account. You dial a code, pick a number, enter your PIN, and the money moves. It's made for people with no app and no internet." |
+| 5 | Your face; a card with `*384*78#` flies at the camera | "I believe offline payments are the next big step for crypto. So let me show you." |
+| 6 | Phone: dial, **Create account**, set a PIN | "I dial star 384 star 78 hash. This number has never used Sauki, so I choose Create account, and set a PIN. That's it. This phone number now has its own Stellar account." |
+| 7 | Phone: log in, **Send money**, the confirm screen | "Now let's send money. I dial again, log in, and choose Send money. I type a phone number, not a long wallet address. Digital dollars work the same way, but today I'm sending XLM. I check the details, and enter my PIN." |
+| 8 | Phone: **Payment successful**, then the payment on Stellar | "Payment successful. Sauki only says that after Stellar confirms it. And here it is on the blockchain. Real money, and anyone can check it." |
+| 9 | Animated diagram: phone, Sauki, Stellar | "Here's how it works. Your reply goes to Sauki's server. Sauki checks your PIN, and signs with your own account's encrypted key. Stellar moves the money, and confirms it in seconds, for a tiny fee. And if the other person isn't on Sauki yet, you're told before any money moves." |
+| 10 | Your face, with "Today" and "Next" | "What you just saw is our demo phone, on the real Stellar network. Next, we bring the code to the mobile networks, so it works from any SIM in Nigeria." |
+| 11 | The three commands, then the invite card | "Sauki is open source. Run it yourself today with free test money, or go to our website and request an invite to the mainnet beta." |
+| 12 | Your face, then the end card with the mascot | "I'm NoFazeChris, and this is Sauki. Dollars, with ease." |
 
 ## Keep these claims accurate
 
@@ -55,22 +55,19 @@ About 395 words: 2:40 of talking, plus room for the demo to breathe.
 
 4. Record a second short clip: the landing page, scrolling slowly from the top to the red closed beta card.
 
-## Record your voice and face
+## Record yourself
 
-Your voice carries the whole video. Your face is needed before and after the demo.
+One video of you saying the whole script gives both your face and your voice.
 
-1. **Voice:** read the whole script in one go, in a quiet room, with the phone about a hand's width
-   from your mouth (Voice Memos on iPhone, Recorder on Android). Pause two seconds between lines.
-   If you slip, pause and say that line again; the mistake gets cut.
-2. **Face:** record lines 1 to 5 and 10 to 12 looking into the camera. Hold the phone sideways at eye
-   level and face a window. Two takes each.
+1. Hold the phone sideways at eye level, or prop it up. Face a window, in a quiet room with a plain
+   background. Stay about an arm's length away, so the voice is clear.
+2. Look into the camera and say lines 1 to 12 in order. Pause two seconds between lines.
+3. If you slip, pause and say that whole line again. Mistakes get cut.
 
-## How it will be edited
+## How it is edited
 
-- Screen recordings sit in a clean frame, with your voice over them and large captions.
-- Phone numbers are blurred, and PIN entry is cut.
-- Waiting time is cut. The confirm screen, "Payment successful" and the explorer are held longer.
-- It ends with the logo, the mascot and the site address.
+The graphics, diagram, mascot, captions, music and effects are already made, and follow the words.
+Your clips replace the stand-ins. Phone numbers are blurred, and PIN entry and waiting are cut.
 
 ## Hand over the clips
 
