@@ -9,37 +9,229 @@ network by dialling a USSD code such as `*384*78#`. Each phone number gets its *
 account**. Payments go to another phone number or to any Stellar address. Every payment needs a
 PIN, and Sauki only says "successful" once Stellar has confirmed it.
 
-*Sauki* is Hausa for "ease".
+**Website:** [sauki-mainnet.vercel.app](https://sauki-mainnet.vercel.app) ·
+**Judges:** [run it with one command](#how-to-run) ·
+Built by [NoFazeChris](https://github.com/nofazechris) for **Stellar Hacks: Full Orbit 2026**
 
-Built for **Stellar Hacks: Full Orbit 2026**. All of it was written during the submission period;
-the first commit is from 16 December 2026.
+![Four real Sauki screens: dialling the code, the welcome menu, confirming a payment, and payment successful](docs/images/sauki-screens.png)
 
-### ▶ Website: [sauki-mainnet.vercel.app](https://sauki-mainnet.vercel.app)
+*Real screens from the demo phone, running on Stellar's test network.*
 
-Sauki is online on Stellar's main network as an invite-only closed beta.
+---
 
-**Judges:** run it on your own computer with [one command](#how-to-run). You get a phone in your
-browser, two phone numbers and free test money, with no wallet, sign-up or Nigerian SIM.
+## The story
+
+Nigeria is third in the world for grassroots crypto adoption, with about 38 billion dollars of
+crypto activity in a single year. But there's a catch. To be part of it, you need a smartphone, an
+app and internet. About 140 million Nigerians live where there's mobile internet and still don't
+use it.
+
+So how do Nigerians move money without internet? **They dial a code.** In 2025 they made over 669
+million USSD transactions, up almost 21% in a year. No app. No data. The phone can be ten years old.
+
+That led to one question: **what if sending digital dollars was that easy?**
+
+That's Sauki. In Hausa, it means *ease*. You dial a code, pick a number, enter your PIN, and the
+money moves. Behind that simple menu, your phone number has its own real account on Stellar, and
+anyone can check the payment on a public explorer.
+
+Every line was written during the hackathon; the first commit is from 16 December 2026. Sauki is now
+online on Stellar's main network as an invite-only closed beta, and the whole project is open
+source, so you can run it yourself with free test money.
+
+> **Honest status (24 December 2026).** The website, database and Stellar mainnet connection are
+> live. The funding account holds real XLM, and the first real account was opened from a phone on
+> 21 December. **No mainnet payment has been made through Sauki yet.** The payments you can check
+> [below](#verify-it-on-stellar) were made on Stellar's test network by the same code. `*384*78#` is
+> a demo code: it works on Sauki's demo phone, and mobile networks don't answer it yet
+> ([what's left](#whats-left-before-a-wider-launch)).
 
 | | |
 |---|---|
-| **Network** | Stellar **mainnet** for the invite-only beta ([details](#closed-beta-on-mainnet)). The copy you run yourself uses Stellar's free test network, with [transactions you can verify](#verify-it-on-stellar) |
-| **Interface** | USSD menus (work on every GSM phone), plus a browser simulator at `/demo` that uses the same backend |
+| **Network** | Stellar **mainnet** for the invite-only beta ([details](#closed-beta-on-mainnet)). The copy you run yourself uses Stellar's free test network |
+| **Interface** | USSD menus, which work on every GSM phone, plus a demo phone in the browser that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 187 automated tests, run by GitHub on every push |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 188 automated tests, run by GitHub on every push |
 
-> **Honest status (20 December 2026).** The website, database and Stellar mainnet connection are
-> live, and sign-up is limited to invited numbers. **No mainnet payment has been made yet**: the
-> funding account is waiting for its first XLM. The payments you can check below were made on
-> Stellar's test network by the same code. `*384*78#` is a demo code that mobile networks don't
-> answer yet ([what's left](#whats-left-before-a-wider-launch)).
+## Contents
+
+- **The project:** [The story](#the-story) · [The problem](#the-problem) · [The solution](#the-solution) · [How it works for a user](#how-it-works-for-a-user) · [Why Stellar](#why-stellar) · [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds) · [Market: why Nigeria first](#market-why-nigeria-first) · [What is real and what is not](#what-is-real-and-what-is-not) · [Roadmap](#roadmap)
+- **For judges:** [How to run](#how-to-run) · [Verify it on Stellar](#verify-it-on-stellar) · [Judging criteria map](#judging-criteria-map)
+- **How it's built:** [Architecture](#architecture) · [How a payment works](#how-a-payment-works) · [Security model](#security-model) · [Closed beta on mainnet](#closed-beta-on-mainnet) · [Code quality and tests](#code-quality-and-tests) · [Hosting and a real gateway](#hosting-and-a-real-gateway) · [Project structure](#project-structure) · [Configuration reference](#configuration-reference) · [Licence](#licence)
+
+---
+
+## The problem
+
+- **Most Nigerians can't use crypto apps.** About **140 million** people live under mobile
+  broadband coverage but don't use mobile internet, mostly because smartphones and data cost too
+  much (GSMA). Basic phones are the main device for **40% of Nigerian women**.
+- **People want dollars.** Nigeria recorded about **$38.1 billion** of crypto activity in one year
+  (July 2025 to June 2026) and ranks **third in the world** for grassroots adoption. In its 2025
+  report, Chainalysis found that stablecoin inflows
+  rise as the naira falls. But stablecoin wallets assume a smartphone and data.
+- **Nigerians already know USSD.** Banks run USSD codes such as `*737#` and `*894#`. The
+  CBN reports **669.55 million** USSD transactions in 2025, up 20.89%. People already know how
+  to use them.
+
+Sources and caveats: [docs/MARKET.md](docs/MARKET.md).
+
+## The solution
+
+Sauki puts a Stellar wallet behind a USSD menu.
+
+- **Dial, choose, confirm with a PIN.** No app, no mobile data, no smartphone. USSD works on
+  every GSM phone, including basic phones on 2G.
+- **A real Stellar account for every number.** Sauki doesn't keep one shared wallet with
+  balances in a database. Each user's money sits in their own account on the Stellar ledger, and
+  balances are read live from the network.
+- **Pay by phone number.** Send USDC or XLM to another Sauki user by typing their number, or to
+  any Stellar address (an exchange, a friend's wallet, a merchant).
+- **Get paid from anywhere.** Anyone can send USDC or XLM to a user's Stellar address. Sauki
+  detects the deposit and shows it in the user's history.
+- **Built for real money.** PIN lockouts, single-use signing approvals, duplicate-payment
+  protection, confirmation before "success", invite-only beta access, send limits, and wallet
+  keys encrypted on the server for the mainnet beta, with Google Cloud KMS support built for
+  the next step.
+
+## How it works for a user
+
+### The menu (real screens from the app)
+
+Every screen fits USSD's 182-character limit and uses plain ASCII. A test checks this for every
+screen the test suite produces.
+
+```
+*384*78#
+└─ Welcome to Sauki
+   ├─ 1. Create account ─ confirm number ─ choose PIN ─ repeat PIN ─ wallet created on Stellar
+   ├─ 2. Login ─ PIN
+   │   └─ Welcome back
+   │      ├─ 1. Check balance            (live from Stellar: USDC and XLM)
+   │      ├─ 2. Send money
+   │      │   ├─ 1. To phone number      ─ number ─ "Send to registered user +234 *** *** 9876?"
+   │      │   └─ 2. To Stellar wallet address ─ G… address
+   │      │       └─ asset (USDC / XLM) ─ amount ─ summary with fee ─ PIN ─ result + Ref
+   │      ├─ 3. Receive money            (your address, or your phone number)
+   │      ├─ 4. Transaction history      (sent, received and deposits, with Stellar refs)
+   │      ├─ 5. My wallet address        (the full address, which fits one screen)
+   │      └─ 6. Account settings         (account details, log out)
+   └─ 3. Help
+```
+
+### A payment, screen by screen
+
+```
+Confirm payment            Enter your PIN to confirm:     Payment successful.
+Send 10.00 USDC                                           10.00 USDC to +234 *** *** 9876
+To +234 *** *** 9876                                      Ref: 6fc2c269ba855484886...
+Network fee: 0.00001 XLM (max 0.005)                      (the full 64-character Stellar hash)
+1. Confirm
+2. Cancel
+```
+
+The recipient's number is masked so a stranger can't learn a full number by guessing. "Payment
+successful" only appears after Stellar confirms the transaction. If the network is slow, the
+user sees that the payment is awaiting confirmation, and the background job settles it.
+
+## Why Stellar
+
+| Need | What Stellar gives |
+|---|---|
+| Small payments must be cheap | Each payment normally costs **0.00001 XLM** in network fees (100 stroops, a tiny fraction of a cent). When Stellar is busy Sauki offers up to 0.005 XLM so the payment still goes through |
+| USSD sessions last about 3 minutes | Transactions **settle in about 5 seconds**, so the user sees the result in the same session |
+| People want dollars, not volatile coins | **Circle's USDC** is issued natively on Stellar |
+| Each user needs their own wallet | Accounts are cheap to open: Sauki opens each with 2 to 3 XLM, which covers the reserves and the USDC trustline |
+| Later: cash in and cash out in naira | Stellar's **anchor** network (SEP-24) is the standard route; see the [roadmap](#roadmap) |
+
+## What already exists, and what Sauki adds
+
+Sauki is not the first crypto service over USSD, and not the first on Stellar.
+
+| Service | What its own pages say |
+|---|---|
+| [Machankura](https://8333.mobi/) | Bitcoin over Lightning, sent to a phone number. USSD codes in several African countries, including Nigeria |
+| [Kotani Pay](https://kotanipay.com/) | Blockchain wallets and cash-out over USSD for basic phones. Its [Stellar Community Fund page](https://communityfund.stellar.org/submissions/rec9ylKAGxTVT4Lex) describes a short-code wallet on Stellar |
+| [Stax](https://stellar.org/press/fintech-stax-gets-additional-backing-from-stellar-development-foundation-to-build-affordable-borderless-payment-solution-in-africa) | An Android app that runs USSD codes for you, with a USDC wallet on Stellar planned in 2022 |
+
+What Sauki brings together, all of it checkable in this repository:
+
+- **A dollar balance you can look up.** Each phone number has its own Stellar account holding
+  Circle's USDC. Anyone can check a balance or payment on a public explorer, not only in Sauki.
+- **The final answer in the same session.** Stellar settles in about 5 seconds, so the caller hears
+  "successful" only after the ledger confirms it, before the USSD session ends.
+- **Signing designed for USSD.** The network can repeat a request or drop a call halfway. Every
+  payment needs a fresh PIN proof and a single-use approval tied to one exact transaction, so a
+  repeated request can't pay twice.
+- **Open source, and one command to run.** Any team or aggregator can read it, test it and connect
+  its own short code.
+
+## Market: why Nigeria first
+
+| Fact | Figure | Source |
+|---|---|---|
+| Active mobile lines | about 200 million (Sept 2026) | NCC |
+| Covered by mobile broadband but not using it | about 140 million people | GSMA |
+| USSD banking transactions | 669.55 million in 2025, +20.89% | CBN 2025 Annual Report, as reported |
+| Crypto activity | about $38.1 billion (Jul 2025 – Jun 2026), third in the world for grassroots adoption | Chainalysis 2026 |
+| Adults financially excluded | 21% | EFInA 2026 |
+
+Links to every source are in [docs/MARKET.md](docs/MARKET.md).
+
+**First users:** traders, transport workers, farmers and small shop owners who already pay with
+bank USSD codes; families receiving money from abroad who want to hold dollars instead of a
+falling naira; and people with feature phones or no data (basic phones are the main device for
+40% of Nigerian women).
+
+**Why Nigeria first:** the habit (USSD payments), the need (dollar savings) and the size
+(one of Africa's two largest crypto markets) meet in one country. Ghana, Kenya and South Africa use USSD too;
+adding a country is a small change in [src/server/phone/countries.ts](src/server/phone/countries.ts).
+
+**What it costs:**
+
+| Cost | Amount | Who pays |
+|---|---|---|
+| Sending a payment | 0.00001 XLM, less than ₦0.01 | The sender, on Stellar |
+| A USSD session | About ₦6.98, the rate set for bank USSD | The caller's airtime, if networks apply that rate |
+| Opening a wallet | 2 to 3 XLM, about ₦330 to ₦500 in December 2026 | Sauki. Most of it stays in the user's account as Stellar's reserve |
+
+**Known risks:** USSD session fees (₦6.98 per banking session, now charged to airtime), getting a
+short code approved for a crypto service, Nigeria's digital-asset rules, SIM-swap fraud (PINs and
+lockouts help), and cash in / cash out, which is out of scope for this MVP. All are covered with
+sources in [docs/MARKET.md](docs/MARKET.md).
+
+## What is real and what is not
+
+| Part | Status |
+|---|---|
+| Stellar accounts, trustlines, payments, deposits | **Real** Stellar transactions, confirmed on Horizon. The ones listed here are on Testnet |
+| Balances and history | **Real**: balances read live from Stellar; history from the database and Stellar's payment feed |
+| USSD menus and engine | **Real**: the same code serves the browser simulator and the gateway webhook |
+| Demo phone in the browser | A **stand-in for the phone network**, so you choose the phone number. Open to everyone on Testnet; on mainnet it is locked with a private key for the team |
+| "Get test funds" button | A **Testnet-only helper**: a throwaway outside wallet sends Testnet XLM and DEX-bought test USDC. It refuses to run on mainnet |
+| USSD short code | **Not live yet.** The gateway adapter is built, but no aggregator is contracted; `*384*78#` is a placeholder |
+| Signer | Testnet: **development signer** (encrypted keys in the database, clearly labelled, refuses mainnet). Mainnet beta: **server-encrypted signer** (same design, its own table and master key, allowed only with the closed-beta rules). Later: **Google Cloud KMS signer**, built and tested against a KMS stand-in that signs with real keys, but not yet run against a real Google account |
+| Mainnet | **Online, invite-only.** The site, its database and the Stellar mainnet connection are live, the funding account holds XLM, and the first account was opened on 21 December 2026. No mainnet payment has been made through Sauki yet. See [what's left](#whats-left-before-a-wider-launch) |
+| Cash in / cash out in naira | **Out of scope** for this MVP |
+
+## Roadmap
+
+1. **Open the closed beta** to invited users with a live short code.
+2. **Google Cloud KMS** for every wallet before any public launch.
+3. **Cash in and cash out** through licensed Stellar anchors (SEP-24), so users can turn naira
+   into USDC and back.
+4. **More countries** where USSD is common: Ghana, Kenya, South Africa.
+5. **SMS receipts** for incoming payments.
 
 ---
 
 ## How to run
 
-You need Node.js 22.12 or newer and an internet connection, because it
-makes real transactions on Stellar's test network (Testnet), where the money is free. You don't need a database server, a Stellar account or any secret.
+**Judges, start here.** You get a phone in your browser, two phone numbers and free test money. You
+don't need a wallet, a sign-up, a Nigerian SIM, a database server or any secret.
+
+You need Node.js 22.12 or newer and an internet connection, because Sauki makes real transactions on
+Stellar's test network (Testnet), where the money is free.
 
 ```bash
 git clone https://github.com/nofazechris/sauki.git && cd sauki && npm install
@@ -118,140 +310,8 @@ npm test
 npm run test:testnet
 ```
 
-`npm test` runs 187 tests with no network and no database server. `npm run test:testnet` is
+`npm test` runs 188 tests with no network and no database server. `npm run test:testnet` is
 opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
-
----
-
-## Contents
-
-1. [How to run](#how-to-run)
-2. [The problem](#the-problem)
-3. [The solution](#the-solution)
-4. [Why Stellar](#why-stellar)
-5. [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds)
-6. [How it works for a user](#how-it-works-for-a-user)
-7. [Verify it on Stellar](#verify-it-on-stellar)
-8. [Architecture](#architecture)
-9. [How a payment works](#how-a-payment-works)
-10. [Security model](#security-model)
-11. [Closed beta on mainnet](#closed-beta-on-mainnet)
-12. [Market: why Nigeria first](#market-why-nigeria-first)
-13. [Code quality and tests](#code-quality-and-tests)
-14. [What is real and what is not](#what-is-real-and-what-is-not)
-15. [Roadmap](#roadmap)
-16. [Judging criteria map](#judging-criteria-map)
-17. [Hosting and a real gateway](#hosting-and-a-real-gateway)
-18. [Project structure](#project-structure)
-19. [Configuration reference](#configuration-reference)
-20. [Licence](#licence)
-
----
-
-## The problem
-
-- **Most Nigerians can't use crypto apps.** About **140 million** people live under mobile
-  broadband coverage but don't use mobile internet, mostly because smartphones and data cost too
-  much (GSMA). Basic phones are the main device for **40% of Nigerian women**.
-- **People want dollars.** Nigeria recorded about **$38.1 billion** of crypto activity in one year
-  (July 2025 to June 2026) and ranks **third in the world** for grassroots adoption. In its 2025
-  report, Chainalysis found that stablecoin inflows
-  rise as the naira falls. But stablecoin wallets assume a smartphone and data.
-- **Nigerians already know USSD.** Banks run USSD codes such as `*737#` and `*894#`. The
-  CBN reports **669.55 million** USSD transactions in 2025, up 20.89%. People already know how
-  to use them.
-
-Sources and caveats: [docs/MARKET.md](docs/MARKET.md).
-
-## The solution
-
-Sauki puts a Stellar wallet behind a USSD menu.
-
-- **Dial, choose, confirm with a PIN.** No app, no mobile data, no smartphone. USSD works on
-  every GSM phone, including basic phones on 2G.
-- **A real Stellar account for every number.** Sauki doesn't keep one shared wallet with
-  balances in a database. Each user's money sits in their own account on the Stellar ledger, and
-  balances are read live from the network.
-- **Pay by phone number.** Send USDC or XLM to another Sauki user by typing their number, or to
-  any Stellar address (an exchange, a friend's wallet, a merchant).
-- **Get paid from anywhere.** Anyone can send USDC or XLM to a user's Stellar address. Sauki
-  detects the deposit and shows it in the user's history.
-- **Built for real money.** PIN lockouts, single-use signing approvals, duplicate-payment
-  protection, confirmation before "success", invite-only beta access, send limits, and wallet
-  keys encrypted on the server for the mainnet beta, with Google Cloud KMS support built for
-  the next step.
-
-## Why Stellar
-
-| Need | What Stellar gives |
-|---|---|
-| Small payments must be cheap | Each payment normally costs **0.00001 XLM** in network fees (100 stroops, a tiny fraction of a cent). When Stellar is busy Sauki offers up to 0.005 XLM so the payment still goes through |
-| USSD sessions last about 3 minutes | Transactions **settle in about 5 seconds**, so the user sees the result in the same session |
-| People want dollars, not volatile coins | **Circle's USDC** is issued natively on Stellar |
-| Each user needs their own wallet | Accounts are cheap to open: Sauki opens each with 2 to 3 XLM, which covers the reserves and the USDC trustline |
-| Later: cash in and cash out in naira | Stellar's **anchor** network (SEP-24) is the standard route; see the [roadmap](#roadmap) |
-
-## What already exists, and what Sauki adds
-
-Sauki is not the first crypto service over USSD, and not the first on Stellar.
-
-| Service | What its own pages say |
-|---|---|
-| [Machankura](https://8333.mobi/) | Bitcoin over Lightning, sent to a phone number. USSD codes in several African countries, including Nigeria |
-| [Kotani Pay](https://kotanipay.com/) | Blockchain wallets and cash-out over USSD for basic phones. Its [Stellar Community Fund page](https://communityfund.stellar.org/submissions/rec9ylKAGxTVT4Lex) describes a short-code wallet on Stellar |
-| [Stax](https://stellar.org/press/fintech-stax-gets-additional-backing-from-stellar-development-foundation-to-build-affordable-borderless-payment-solution-in-africa) | An Android app that runs USSD codes for you, with a USDC wallet on Stellar planned in 2022 |
-
-What Sauki brings together, all of it checkable in this repository:
-
-- **A dollar balance you can look up.** Each phone number has its own Stellar account holding
-  Circle's USDC. Anyone can check a balance or payment on a public explorer, not only in Sauki.
-- **The final answer in the same session.** Stellar settles in about 5 seconds, so the caller hears
-  "successful" only after the ledger confirms it, before the USSD session ends.
-- **Signing designed for USSD.** The network can repeat a request or drop a call halfway. Every
-  payment needs a fresh PIN proof and a single-use approval tied to one exact transaction, so a
-  repeated request can't pay twice.
-- **Open source, and one command to run.** Any team or aggregator can read it, test it and connect
-  its own short code.
-
-## How it works for a user
-
-### The menu (real screens from the app)
-
-Every screen fits USSD's 182-character limit and uses plain ASCII. A test checks this for every
-screen the test suite produces.
-
-```
-*384*78#
-└─ Welcome to Sauki
-   ├─ 1. Create account ─ confirm number ─ choose PIN ─ repeat PIN ─ wallet created on Stellar
-   ├─ 2. Login ─ PIN
-   │   └─ Welcome back
-   │      ├─ 1. Check balance            (live from Stellar: USDC and XLM)
-   │      ├─ 2. Send money
-   │      │   ├─ 1. To phone number      ─ number ─ "Send to registered user +234 *** *** 9876?"
-   │      │   └─ 2. To Stellar wallet address ─ G… address
-   │      │       └─ asset (USDC / XLM) ─ amount ─ summary with fee ─ PIN ─ result + Ref
-   │      ├─ 3. Receive money            (your address, or your phone number)
-   │      ├─ 4. Transaction history      (sent, received and deposits, with Stellar refs)
-   │      ├─ 5. My wallet address        (the full address, which fits one screen)
-   │      └─ 6. Account settings         (account details, log out)
-   └─ 3. Help
-```
-
-### A payment, screen by screen
-
-```
-Confirm payment            Enter your PIN to confirm:     Payment successful.
-Send 10.00 USDC                                           10.00 USDC to +234 *** *** 9876
-To +234 *** *** 9876                                      Ref: 6fc2c269ba855484886...
-Network fee: 0.00001 XLM (max 0.005)                      (the full 64-character Stellar hash)
-1. Confirm
-2. Cancel
-```
-
-The recipient's number is masked so a stranger can't learn a full number by guessing. "Payment
-successful" only appears after Stellar confirms the transaction. If the network is slow, the
-user sees that the payment is awaiting confirmation, and the background job settles it.
 
 ## Verify it on Stellar
 
@@ -280,6 +340,17 @@ curl https://horizon-testnet.stellar.org/transactions/6fc2c269ba85548488614d71d7
 
 Stellar resets Testnet a few times a year. If these links stop working, run
 `npm run test:testnet` to make fresh ones; it prints an explorer link for each step.
+
+## Judging criteria map
+
+| Criterion | Where to look |
+|---|---|
+| **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
+| **Innovation** | [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds): a checkable Stellar account per phone number, the confirmed result in the same USSD session, single-use signing approvals |
+| **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, what it costs, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
+| **Code quality** | Strict TypeScript, [188 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+
+---
 
 ## Architecture
 
@@ -443,9 +514,11 @@ The form is public, so leave your phone number out; we'll reply there when a pla
 
 ### What's left before a wider launch
 
-1. XLM in the funding account (about 2 XLM plus 2 XLM per invited person), then the first real
-   payment.
-2. A live USSD short code from an aggregator, approved by MTN, Airtel, Glo and 9mobile. Until
+1. The first real payment. The funding account already holds enough XLM for the invited numbers.
+2. A live USSD short code. The app's side is built and tested. Africa's Talking offers a channel on
+   a shared code that already runs on MTN, Airtel, Glo and 9mobile for ₦53,750 a month plus VAT,
+   and asks for a certificate of incorporation
+   ([its Nigeria page](https://help.africastalking.com/en/articles/2298228-how-do-i-get-a-ussd-code-in-nigeria)). Until
    then only the team uses mainnet, through the demo phone locked by `SIMULATOR_ACCESS_KEY`.
 3. Later, before any public launch: Google Cloud KMS ([steps](docs/GOOGLE-KMS.md)).
 4. Alerts for failed payments and a low funding balance.
@@ -454,44 +527,10 @@ The form is public, so leave your phone number out; we'll reply there when a pla
 
 Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 
-## Market: why Nigeria first
-
-| Fact | Figure | Source |
-|---|---|---|
-| Active mobile lines | about 200 million (Sept 2026) | NCC |
-| Covered by mobile broadband but not using it | about 140 million people | GSMA |
-| USSD banking transactions | 669.55 million in 2025, +20.89% | CBN 2025 Annual Report, as reported |
-| Crypto activity | about $38.1 billion (Jul 2025 – Jun 2026), third in the world for grassroots adoption | Chainalysis 2026 |
-| Adults financially excluded | 21% | EFInA 2026 |
-
-Links to every source are in [docs/MARKET.md](docs/MARKET.md).
-
-**First users:** traders, transport workers, farmers and small shop owners who already pay with
-bank USSD codes; families receiving money from abroad who want to hold dollars instead of a
-falling naira; and people with feature phones or no data (basic phones are the main device for
-40% of Nigerian women).
-
-**Why Nigeria first:** the habit (USSD payments), the need (dollar savings) and the size
-(one of Africa's two largest crypto markets) meet in one country. Ghana, Kenya and South Africa use USSD too;
-adding a country is a small change in [src/server/phone/countries.ts](src/server/phone/countries.ts).
-
-**What it costs:**
-
-| Cost | Amount | Who pays |
-|---|---|---|
-| Sending a payment | 0.00001 XLM, less than ₦0.01 | The sender, on Stellar |
-| A USSD session | About ₦6.98, the rate set for bank USSD | The caller's airtime, if networks apply that rate |
-| Opening a wallet | 2 to 3 XLM, about ₦330 to ₦500 in December 2026 | Sauki. Most of it stays in the user's account as Stellar's reserve |
-
-**Known risks:** USSD session fees (₦6.98 per banking session, now charged to airtime), getting a
-short code approved for a crypto service, Nigeria's digital-asset rules, SIM-swap fraud (PINs and
-lockouts help), and cash in / cash out, which is out of scope for this MVP. All are covered with
-sources in [docs/MARKET.md](docs/MARKET.md).
-
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **187 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **188 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -499,7 +538,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 
 | Test file | Tests | Covers |
 |---|---|---|
-| [tests/ussd-engine.test.ts](tests/ussd-engine.test.ts) | 28 | Every menu, back and cancel, session expiry, the closed-beta refusal, the 182-character limit on every screen |
+| [tests/ussd-engine.test.ts](tests/ussd-engine.test.ts) | 29 | Every menu, back and cancel, session expiry, the closed-beta refusal, the 182-character limit on every screen |
 | [tests/pin.test.ts](tests/pin.test.ts) | 25 | PIN rules, Argon2id, lockouts, parallel wrong guesses |
 | [tests/payments.test.ts](tests/payments.test.ts) | 20 | Phone and address payments, duplicates (including parallel ones), balances, trustline repair, network failures, pending → settled, expiry, beta limits, deposits, the full demo story |
 | [tests/signing.test.ts](tests/signing.test.ts) | 20 | Approvals, replay, wrong transaction, forged PIN proofs, purpose policy, key ownership, Testnet and mainnet keys kept apart |
@@ -514,38 +553,6 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | [tests/schema.test.ts](tests/schema.test.ts) | 7 | Database constraints |
 | [tests/testnet-faucet.test.ts](tests/testnet-faucet.test.ts) | 2 | The test-funds helper refuses mainnet |
 | [tests/live/](tests/live/) | 3 | Real Testnet wallets and payments; real Google Cloud KMS |
-
-## What is real and what is not
-
-| Part | Status |
-|---|---|
-| Stellar accounts, trustlines, payments, deposits | **Real** Stellar transactions, confirmed on Horizon. The ones listed here are on Testnet |
-| Balances and history | **Real**: balances read live from Stellar; history from the database and Stellar's payment feed |
-| USSD menus and engine | **Real**: the same code serves the browser simulator and the gateway webhook |
-| Browser simulator | A **Testnet tool** that stands in for the phone network, so you choose the phone number |
-| "Get test funds" button | A **Testnet-only helper**: a throwaway outside wallet sends Testnet XLM and DEX-bought test USDC. It refuses to run on mainnet |
-| USSD short code | **Not live yet.** The gateway adapter is built, but no aggregator is contracted; `*384*78#` is a placeholder |
-| Signer | Testnet: **development signer** (encrypted keys in the database, clearly labelled, refuses mainnet). Mainnet beta: **server-encrypted signer** (same design, its own table and master key, allowed only with the closed-beta rules). Later: **Google Cloud KMS signer**, built and tested against a KMS stand-in that signs with real keys, but not yet run against a real Google account |
-| Mainnet | **Online, not yet funded.** The site, its database and the Stellar mainnet connection are live; no mainnet wallet or payment has been made yet. See [what's left](#whats-left-before-a-wider-launch) |
-| Cash in / cash out in naira | **Out of scope** for this MVP |
-
-## Roadmap
-
-1. **Open the closed beta** to invited users: XLM for the funding account and a live short code.
-2. **Google Cloud KMS** for every wallet before any public launch.
-3. **Cash in and cash out** through licensed Stellar anchors (SEP-24), so users can turn naira
-   into USDC and back.
-4. **More countries** where USSD is common: Ghana, Kenya, South Africa.
-5. **SMS receipts** for incoming payments.
-
-## Judging criteria map
-
-| Criterion | Where to look |
-|---|---|
-| **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
-| **Innovation** | [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds): a checkable Stellar account per phone number, the confirmed result in the same USSD session, single-use signing approvals |
-| **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, what it costs, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [187 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
 
 ## Hosting and a real gateway
 

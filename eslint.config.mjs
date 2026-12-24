@@ -19,7 +19,7 @@ const pinProof = {
 
 const config = [
   {
-    ignores: ["node_modules/**", ".next/**", "drizzle/**", "next-env.d.ts", "**/._*"],
+    ignores: ["node_modules/**", ".next/**", "drizzle/**", "next-env.d.ts", "video/**", "**/._*"],
   },
   ...nextCoreWebVitals,
   ...nextTypescript,
