@@ -32,6 +32,8 @@ export function Dialler({ serviceCode, ussd, notReady, explorer, footer }: {
   const canReply = screen?.type === "CON";
   const asksPin = canReply && /\bPIN\b/.test(screen.message);
   const asksText = canReply && /Stellar address/.test(screen.message);
+  // An iPhone's phone keypad has no dot, so amounts like 0.2 need the decimal one.
+  const asksAmount = canReply && /Enter amount of/.test(screen.message);
 
   function press(key: string) {
     if (!open) setTyped((t) => (t + key).slice(0, 24));
@@ -144,14 +146,15 @@ export function Dialler({ serviceCode, ussd, notReady, explorer, footer }: {
               ref={replyRef}
               aria-label="Reply"
               tabIndex={canReply ? 0 : -1}
-              inputMode={asksText ? "text" : "tel"}
+              inputMode={asksText ? "text" : asksAmount ? "decimal" : "tel"}
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}
               enterKeyHint="send"
               maxLength={64}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              // The decimal keypad shows a comma instead of a dot in some phone regions.
+              onChange={(e) => setInput(asksAmount ? e.target.value.replace(",", ".") : e.target.value)}
               onKeyDown={(e) => {
                 e.stopPropagation();
                 if (e.key === "Enter") reply();
