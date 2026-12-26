@@ -279,7 +279,7 @@ export default function Home() {
             <div className="flex flex-col items-start">
               <h2 className={`${H2} max-w-[12ch]`}>Real dollars, by invitation.</h2>
               <p className="mt-6 max-w-[42ch] text-lg leading-snug">
-                We are opening Sauki to a few people at a time while we test with real payments. Ask for a place and tell us how you would use it.
+                We are opening Sauki to a few people at a time while we test with real payments. To join, message @nofazechris on X and say how you would use it.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 {invite("inline-flex min-h-13 items-center rounded-full bg-white px-7 font-semibold text-[#0b0b0c] transition hover:bg-[#0b0b0c] hover:text-white")}
@@ -287,7 +287,7 @@ export default function Home() {
                   Run it yourself
                 </a>
               </div>
-              <p className="mt-4 max-w-[46ch] text-sm">The invite form opens on GitHub and is public, so don&apos;t post your phone number there.</p>
+              <p className="mt-4 max-w-[46ch] text-sm">The button opens X. Share your phone number only in a private message, and never send anyone your PIN.</p>
             </div>
             <dl className="self-center">
               {LIMITS.map(([label, text]) => (

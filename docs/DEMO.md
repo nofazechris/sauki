@@ -21,7 +21,7 @@ keep the numbers exact.
 | 8 | Your phone recording: **Payment successful**, the payment on Stellar, then the balance on the new number | "Payment successful. Sauki only says that after Stellar confirms it. And here it is on the blockchain. Real money, and anyone can check it. Now, back to the new number. And there it is. The money is in." |
 | 9 | Animated diagram: phone, Sauki, Stellar | "So what's happening behind the scenes? Your reply goes to Sauki's server. Sauki checks your PIN, then signs the payment with your own account's key, which stays encrypted. Stellar moves the money and confirms it in seconds, for a tiny fee. And if the other person isn't on Sauki yet, it tells you before any money moves." |
 | 10 | Your face, with "Today" and "Next" | "Now, let me be honest with you. What you just saw is our demo phone, on the real Stellar network. The next step is getting our code onto the mobile networks, so you can dial it from any SIM in Nigeria." |
-| 11 | The three commands, then the invite card | "Sauki is open source, so you can run it yourself today, with free test money. Or go to sauki dot xyz, and request an invite to the beta." |
+| 11 | The three commands, then the invite card | "Sauki is open source, so you can run it yourself today, with free test money. Or go to sauki dot xyz, and message me on X for an invite to the beta." |
 | 12 | Your face, then the end card with the mascot | "I'm NoFazeChris, and this is Sauki. Dollars, with ease." |
 
 ## Keep these claims accurate

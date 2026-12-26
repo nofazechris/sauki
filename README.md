@@ -11,6 +11,7 @@ PIN, and Sauki only says "successful" once Stellar has confirmed it.
 
 **Website:** [sauki.xyz](https://sauki.xyz) ·
 **Judges:** [run it with one command](#how-to-run) ·
+**Beta invite:** [message me on X](https://x.com/nofazechris) ·
 Built by [NoFazeChris](https://github.com/nofazechris) for **Stellar Hacks: Full Orbit 2026**
 
 ![Four real Sauki screens: dialling the code, the welcome menu, confirming a payment, and payment successful](docs/images/sauki-screens.png)
@@ -519,8 +520,8 @@ funds. That is why the app only allows it on mainnet with invite-only sign-up an
 limits, and why moving to KMS comes before any public launch. The trade-off is explained in
 [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 
-**Want to join?** [Request an invite](https://github.com/nofazechris/sauki/issues/new?template=beta-invite.yml).
-The form is public, so leave your phone number out; we'll reply there when a place opens.
+**Want to join?** Message [@nofazechris on X](https://x.com/nofazechris) and say how you would use
+Sauki. Share your phone number only in a private message, and never send anyone your PIN.
 
 ### What's left before a wider launch
 

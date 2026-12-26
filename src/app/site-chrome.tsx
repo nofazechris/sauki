@@ -2,7 +2,8 @@ import Link from "next/link";
 import { MobileMenu } from "./mobile-menu";
 
 export const REPO_URL = "https://github.com/nofazechris/sauki";
-export const INVITE_URL = `${REPO_URL}/issues/new?template=beta-invite.yml`;
+/** Invites are asked for by private message on X. */
+export const INVITE_URL = "https://x.com/nofazechris";
 
 /** Same order as the sections on the landing page. */
 const NAV = [
@@ -76,6 +77,7 @@ export function SiteFooter({ demo }: { demo: boolean }) {
         <div className="flex flex-wrap gap-x-6 gap-y-1">
           {demo && <Link href="/demo" className="py-2 hover:text-ink">Demo</Link>}
           <a href={REPO_URL} target="_blank" rel="noreferrer" className="py-2 hover:text-ink">Source code</a>
+          <a href={INVITE_URL} target="_blank" rel="noreferrer" className="py-2 hover:text-ink">X</a>
           <a href="/api/health" className="py-2 hover:text-ink">Service status</a>
         </div>
       </div>
