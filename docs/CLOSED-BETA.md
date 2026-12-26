@@ -3,11 +3,12 @@
 Goal: a small group of invited Nigerian numbers uses Sauki with real USDC and XLM, with
 limits small enough that a mistake costs little.
 
-Status (2026-12-17): the app is ready for a mainnet closed beta. What's left is money and
-accounts outside the code: XLM for the funding account, a live USSD short code, hosting and a
-database. Until there's a live USSD code, the browser demo phone can run on mainnet only behind
-a private access key (`SIMULATOR_ACCESS_KEY`), and only invited numbers can sign up, because the
-demo phone lets its user type any number. That is enough to record a real mainnet demo.
+Status (2026-12-26): the closed beta is online, with two invited numbers. Its
+[first real payment](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c)
+was confirmed on 26 December 2026. What's left is a live USSD short code. Until
+there is one, the browser demo phone can run on mainnet only behind a private access key
+(`SIMULATOR_ACCESS_KEY`), and only invited numbers can sign up, because the demo phone lets its
+user type any number. That is enough to record a real mainnet demo.
 
 ## How wallet keys are protected on mainnet
 
@@ -101,4 +102,4 @@ run side by side for a while) before the switch.
 - ~~How to protect keys~~: server-encrypted signer for the beta, Google Cloud KMS later
   (decided 2026-12-17).
 
-Nothing above has been bought or deployed, and no mainnet account has been funded.
+No USSD short code has been bought yet.

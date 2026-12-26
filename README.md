@@ -39,11 +39,11 @@ Every line was written during the hackathon; the first commit is from 16 Decembe
 online on Stellar's main network as an invite-only closed beta, and the whole project is open
 source, so you can run it yourself with free test money.
 
-> **Honest status (24 December 2026).** The website, database and Stellar mainnet connection are
-> live. The funding account holds real XLM, and the first real account was opened from a phone on
-> 21 December. **No mainnet payment has been made through Sauki yet.** The payments you can check
-> [below](#verify-it-on-stellar) were made on Stellar's test network by the same code. `*384*78#` is
-> a demo code: it works on Sauki's demo phone, and mobile networks don't answer it yet
+> **Honest status (26 December 2026).** Sauki works with real money. On 26 December its first
+> mainnet payment, 0.2 XLM from one phone number to another, was
+> [confirmed on Stellar](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c).
+> The beta has two invited numbers so far. `*384*78#` is a demo code: it works
+> on Sauki's demo phone, and mobile networks don't answer it yet
 > ([what's left](#whats-left-before-a-wider-launch)).
 
 | | |
@@ -211,7 +211,7 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 | "Get test funds" button | A **Testnet-only helper**: a throwaway outside wallet sends Testnet XLM and DEX-bought test USDC. It refuses to run on mainnet |
 | USSD short code | **Not live yet.** The gateway adapter is built, but no aggregator is contracted; `*384*78#` is a placeholder |
 | Signer | Testnet: **development signer** (encrypted keys in the database, clearly labelled, refuses mainnet). Mainnet beta: **server-encrypted signer** (same design, its own table and master key, allowed only with the closed-beta rules). Later: **Google Cloud KMS signer**, built and tested against a KMS stand-in that signs with real keys, but not yet run against a real Google account |
-| Mainnet | **Online, invite-only.** The site, its database and the Stellar mainnet connection are live, the funding account holds XLM, and the first account was opened on 21 December 2026. No mainnet payment has been made through Sauki yet. See [what's left](#whats-left-before-a-wider-launch) |
+| Mainnet | **Online, invite-only.** The site, its database and the Stellar mainnet connection are live, the first account was opened on 21 December 2026, and the [first real payment](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c) was confirmed on 26 December 2026. See [what's left](#whats-left-before-a-wider-launch) |
 | Cash in / cash out in naira | **Out of scope** for this MVP |
 
 ## Roadmap
@@ -315,7 +315,17 @@ opt-in: it creates real Testnet wallets and runs the whole demo story, printing 
 
 ## Verify it on Stellar
 
-These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
+**On mainnet, with real money.** Sauki's first real payment, made from an iPhone on 26 December 2026:
+
+| What | Transaction |
+|---|---|
+| **Payment by phone number**: 0.2 XLM from one user's own account to another's, for a network fee of 0.0000251 XLM | [`af47b547…4d8c`](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c) |
+
+```bash
+curl https://horizon.stellar.org/transactions/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c
+```
+
+**On Testnet, with free test money.** These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
 `successful` on Horizon. The last row was made on 19 December 2026 on a hosted copy that has since been
 retired. The first four came from the automated live demo story
 (`npm run test:testnet`), which uses its own test USDC issuer. The fifth came from clicking
@@ -514,15 +524,14 @@ The form is public, so leave your phone number out; we'll reply there when a pla
 
 ### What's left before a wider launch
 
-1. The first real payment. The funding account already holds enough XLM for the invited numbers.
-2. A live USSD short code. The app's side is built and tested. Africa's Talking offers a channel on
+1. A live USSD short code. The app's side is built and tested. Africa's Talking offers a channel on
    a shared code that already runs on MTN, Airtel, Glo and 9mobile for ₦53,750 a month plus VAT,
    and asks for a certificate of incorporation
    ([its Nigeria page](https://help.africastalking.com/en/articles/2298228-how-do-i-get-a-ussd-code-in-nigeria)). Until
    then only the team uses mainnet, through the demo phone locked by `SIMULATOR_ACCESS_KEY`.
-3. Later, before any public launch: Google Cloud KMS ([steps](docs/GOOGLE-KMS.md)).
-4. Alerts for failed payments and a low funding balance.
-5. A legal check. Nigeria's SEC published draft digital-asset rules in August 2026. A team-only
+2. Later, before any public launch: Google Cloud KMS ([steps](docs/GOOGLE-KMS.md)).
+3. Alerts for failed payments and a low funding balance.
+4. A legal check. Nigeria's SEC published draft digital-asset rules in August 2026. A team-only
    beta is low risk; a public one needs legal advice or a licensed partner.
 
 Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
