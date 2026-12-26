@@ -97,7 +97,7 @@ run side by side for a while) before the switch.
 - Who is on the invite list, and how many people (this sets the XLM needed).
 - Whether the default limits (25 per payment, 100 per day) are right.
 - Which USSD aggregator to apply to, and the budget for the code.
-- ~~Where to host~~: https://sauki-mainnet.vercel.app on Vercel and Neon, the only public site
+- ~~Where to host~~: https://sauki.xyz on Vercel and Neon, the only public site
   (decided 2026-12-20).
 - ~~How to protect keys~~: server-encrypted signer for the beta, Google Cloud KMS later
   (decided 2026-12-17).

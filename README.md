@@ -9,7 +9,7 @@ network by dialling a USSD code such as `*384*78#`. Each phone number gets its *
 account**. Payments go to another phone number or to any Stellar address. Every payment needs a
 PIN, and Sauki only says "successful" once Stellar has confirmed it.
 
-**Website:** [sauki-mainnet.vercel.app](https://sauki-mainnet.vercel.app) ·
+**Website:** [sauki.xyz](https://sauki.xyz) ·
 **Judges:** [run it with one command](#how-to-run) ·
 Built by [NoFazeChris](https://github.com/nofazechris) for **Stellar Hacks: Full Orbit 2026**
 

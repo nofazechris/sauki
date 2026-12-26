@@ -1,7 +1,7 @@
 # Demo video: script and shot list (about 3 minutes)
 
 Two kinds of clips: **you talking to the camera**, and a **screen recording of your phone** using
-the locked demo phone at https://sauki-mainnet.vercel.app/phone, with real XLM. The account is
+the locked demo phone at https://sauki.xyz/phone, with real XLM. The account is
 created on camera, by a number that has never used Sauki.
 
 ## The script

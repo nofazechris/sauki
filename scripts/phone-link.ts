@@ -17,7 +17,7 @@ import { parseEnv } from "node:util";
 import QRCode from "qrcode";
 
 const FILE = ".env.mainnet";
-const site = new URL(process.argv[2] ?? "https://sauki-mainnet.vercel.app");
+const site = new URL(process.argv[2] ?? "https://sauki.xyz");
 
 const key = existsSync(FILE) ? parseEnv(readFileSync(FILE, "utf8")).SIMULATOR_ACCESS_KEY : undefined;
 if (!key) {
