@@ -6,21 +6,22 @@ created on camera, by a number that has never used Sauki.
 
 ## The script
 
-About 380 words. Two and a half to three minutes, depending on how fast you speak.
+About 450 words. Around three minutes. Say it the way you'd tell a friend; small changes are fine, but
+keep the numbers exact.
 
 | # | On screen | Say |
 |---|---|---|
-| 1 | Your face, with the name card | "Hey, my name is Chris. People know me as NoFazeChris, and I built Sauki for Stellar Hacks: Full Orbit." |
-| 2 | Your face beside the big numbers | "Nigeria is third in the world for grassroots crypto adoption. Over 38 billion dollars in crypto activity, in a single year. But there's a catch. To be part of it, you need a smartphone, an app, and internet. And about 140 million Nigerians live where there's mobile internet, and still don't use it." |
-| 3 | Animated basic phone, "669M+", then your face | "So how do we move money without internet? We dial a code. In 2025, Nigerians made over 669 million USSD transactions. That's up almost 21 percent. No app. No data. So I asked myself: what if sending digital dollars was that easy?" |
-| 4 | Logo and mascot, then the steps | "That's Sauki. In Hausa, it means ease. It gives your phone number its own Stellar account. You dial a code, pick a number, enter your PIN, and the money moves. It's made for people with no app and no internet." |
-| 5 | Your face; a card with `*384*78#` flies at the camera | "I believe offline payments are the next big step for crypto. So let me show you." |
-| 6 | Phone: dial, **Create account**, set a PIN | "I dial star 384 star 78 hash. This number has never used Sauki, so I choose Create account, and set a PIN. That's it. This phone number now has its own Stellar account." |
-| 7 | Phone: log in, **Send money**, the confirm screen | "Now let's send money. I dial again, log in, and choose Send money. I type a phone number, not a long wallet address. Digital dollars work the same way, but today I'm sending XLM. I check the details, and enter my PIN." |
-| 8 | Phone: **Payment successful**, then the payment on Stellar | "Payment successful. Sauki only says that after Stellar confirms it. And here it is on the blockchain. Real money, and anyone can check it." |
-| 9 | Animated diagram: phone, Sauki, Stellar | "Here's how it works. Your reply goes to Sauki's server. Sauki checks your PIN, and signs with your own account's encrypted key. Stellar moves the money, and confirms it in seconds, for a tiny fee. And if the other person isn't on Sauki yet, you're told before any money moves." |
-| 10 | Your face, with "Today" and "Next" | "What you just saw is our demo phone, on the real Stellar network. Next, we bring the code to the mobile networks, so it works from any SIM in Nigeria." |
-| 11 | The three commands, then the invite card | "Sauki is open source. Run it yourself today with free test money, or go to our website and request an invite to the mainnet beta." |
+| 1 | Your face, with the name card | "Hey, my name is Chris, but people know me as NoFazeChris. And this is Sauki, what I built for Stellar Hacks: Full Orbit." |
+| 2 | Your face beside the big numbers | "So, Nigeria is third in the world for grassroots crypto adoption. In a single year, we saw over 38 billion dollars in crypto activity. But there's a catch. To be part of it, you need a smartphone, an app, and internet. And about 140 million Nigerians live where there's mobile internet, and still don't use it." |
+| 3 | Animated basic phone, "669M+", then your face | "So how do people here move money without internet? They dial a code. In 2025 alone, Nigerians made over 669 million USSD transactions, and that's up almost 21 percent in one year. No app. No data. You just dial. And that got me thinking: what if sending digital dollars was that easy?" |
+| 4 | Logo and mascot, then the steps | "That's why I built Sauki. In Hausa, it means ease. Your phone number gets its own Stellar account. You dial a code, pick a number, enter your PIN, and the money moves. That's it." |
+| 5 | Your face; a card with `*384*78#` flies at the camera | "I believe offline payments are the next big step for crypto. But don't just take my word for it. Let me show you." |
+| 6 | Your phone recording: dial, **Create account**, set a PIN | "I'm starting with a number that has never used Sauki. I dial star 384, star 78, hash. I choose Create account, and I set a PIN. And just like that, this phone number has its own Stellar account." |
+| 7 | Your phone recording: log in with the other number, **Send money**, the confirm screen | "Now let's send it some money. From my other number, I dial the same code, log in, and choose Send money. I just type the phone number. No long wallet address. Today I'm sending XLM, but digital dollars work the same way. I check the details, and enter my PIN." |
+| 8 | Your phone recording: **Payment successful**, the payment on Stellar, then the balance on the new number | "Payment successful. Sauki only says that after Stellar confirms it. And here it is on the blockchain. Real money, and anyone can check it. Now, back to the new number. And there it is. The money is in." |
+| 9 | Animated diagram: phone, Sauki, Stellar | "So what's happening behind the scenes? Your reply goes to Sauki's server. Sauki checks your PIN, then signs the payment with your own account's key, which stays encrypted. Stellar moves the money and confirms it in seconds, for a tiny fee. And if the other person isn't on Sauki yet, it tells you before any money moves." |
+| 10 | Your face, with "Today" and "Next" | "Now, let me be honest with you. What you just saw is our demo phone, on the real Stellar network. The next step is getting our code onto the mobile networks, so you can dial it from any SIM in Nigeria." |
+| 11 | The three commands, then the invite card | "Sauki is open source, so you can run it yourself today, with free test money. Or go to sauki dot xyz, and request an invite to the beta." |
 | 12 | Your face, then the end card with the mascot | "I'm NoFazeChris, and this is Sauki. Dollars, with ease." |
 
 ## Keep these claims accurate
