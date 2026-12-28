@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getConfig } from "@/server/config/env";
+import { DemoVideo } from "./demo-video";
 import { DiallingPhone } from "./dialling-phone";
 import { INVITE_URL, RUN_URL, SiteFooter, SiteHeader } from "./site-chrome";
 
@@ -152,7 +153,7 @@ export default function Home() {
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               {demo ? <Link href="/demo" className={PRIMARY}>Try the demo</Link> : invite(PRIMARY)}
-              <a href="#how" className={SECONDARY}>See how it works</a>
+              <a href="#video" className={SECONDARY}>Watch the video</a>
             </div>
           </div>
 
@@ -188,6 +189,17 @@ export default function Home() {
                 {testnet ? "It works on the phone in your browser, not on a mobile network yet." : "Mobile networks don't answer it yet. Our live code will be published here."}
               </p>
             )}
+          </div>
+        </section>
+
+        {/* Demo video */}
+        <section className="px-[max(4vw,12px)] pt-24 md:pt-32">
+          <div id="video" className="mx-auto max-w-[1040px] text-center">
+            <h2 className={H2}>Watch a real payment go through.</h2>
+            <p className="mx-auto mb-8 mt-4 max-w-[52ch] text-balance text-lg text-mute md:mb-10">
+              A new number joins, 0.2 XLM is sent to it, and the proof shows up on Stellar.
+            </p>
+            <DemoVideo />
           </div>
         </section>
 
