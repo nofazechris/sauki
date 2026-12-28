@@ -33,7 +33,7 @@ export function useUssd({ phoneNumber, accessKey }: { phoneNumber: string; acces
         body: JSON.stringify({ sessionId: current.id, phoneNumber: current.phoneNumber, input: text }),
       });
       if (res.ok) next = (await res.json()) as UssdScreen;
-      else if (res.status === 401) next = { type: "END", message: "Wrong or missing access key." };
+      else if (res.status === 401) next = { type: "END", message: "This access key does not work for this number." };
       else if (res.status === 404) next = { type: "END", message: "The demo phone is turned off on this server." };
       else next = { type: "END", message: FAILED };
     } catch {

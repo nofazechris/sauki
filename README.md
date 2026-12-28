@@ -55,7 +55,7 @@ source, so you can run it yourself with free test money.
 | **Network** | Stellar **mainnet** for the invite-only beta ([details](#closed-beta-on-mainnet)). The copy you run yourself uses Stellar's free test network |
 | **Interface** | USSD menus, which work on every GSM phone, plus a demo phone in the browser that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 195 automated tests, run by GitHub on every push |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 200 automated tests, run by GitHub on every push |
 
 ## Contents
 
@@ -314,7 +314,7 @@ npm test
 npm run test:testnet
 ```
 
-`npm test` runs 195 tests with no network and no database server. `npm run test:testnet` is
+`npm test` runs 200 tests with no network and no database server. `npm run test:testnet` is
 opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
 
 ## Verify it on Stellar
@@ -368,7 +368,7 @@ Stellar resets Testnet a few times a year. If these links stop working, run
 | **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), the [demo video](https://youtu.be/k0iEq-2167E), `npm run test:testnet` |
 | **Innovation** | [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds): a checkable Stellar account per phone number, the confirmed result in the same USSD session, single-use signing approvals |
 | **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, what it costs, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [195 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+| **Code quality** | Strict TypeScript, [200 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
 
 ---
 
@@ -515,6 +515,7 @@ limits small enough that a mistake costs little. These rails are built and teste
 |---|---|---|
 | **Invite list** | Only listed numbers can create an account. Others hear "Sauki is in closed beta. This number is not on the invite list yet." before choosing a PIN. Existing accounts are unaffected | `REGISTRATION_ACCESS`, `BETA_INVITED_NUMBERS` |
 | **Send limits** | Per payment and per rolling 24 hours, for each account and asset. Pending payments count, failed ones don't. The check runs after the payment is recorded, so two payments sent at once can't both get under the limit | `LIMIT_USDC_PER_PAYMENT`, `LIMIT_USDC_DAILY`, `LIMIT_XLM_PER_PAYMENT`, `LIMIT_XLM_DAILY` |
+| **Personal links** | `npm run phone:invite` makes a private link to the locked phone for one beta user. Its key works for that number only, while the number is on the invite list. It is derived from the operator's key (HMAC-SHA256), so nothing extra is stored | `SIMULATOR_ACCESS_KEY` |
 | **Mainnet defaults** | On mainnet, sign-up is invite-only and the limits are 25 per payment and 100 per day for each asset, unless set otherwise | automatic |
 | **Mainnet refusals** | The app won't start on mainnet with the Testnet signer, without a gateway secret, or with the browser simulator on unless it is locked by `SIMULATOR_ACCESS_KEY` | automatic |
 | **Server-encrypted signer** (beta) | Wallet keys encrypted on the server in their own table, under their own master key. On mainnet it runs only with written risk acceptance (`MAINNET_KEY_RISK_ACCEPTED`), invite-only sign-up, and every limit set and capped at 100 per payment and 500 per day | `SIGNER_PROVIDER=server-encrypted`, `npm run setup:mainnet` |
@@ -550,7 +551,7 @@ Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **195 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **200 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -567,6 +568,7 @@ Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 | [tests/registration.test.ts](tests/registration.test.ts) | 14 | Registration, duplicates, slow wallet creation, the invite list |
 | [tests/sessions-auth.test.ts](tests/sessions-auth.test.ts) | 13 | Sessions, login, nothing secret stored in a session |
 | [tests/gateway-route.test.ts](tests/gateway-route.test.ts) | 2 | The gateway webhook refuses callers without the secret, unknown providers and incomplete requests |
+| [tests/demo-phone-access.test.ts](tests/demo-phone-access.test.ts) | 5 | A beta user's private link opens the phone for their number only, and ends when they leave the invite list |
 | [tests/shared-secret.test.ts](tests/shared-secret.test.ts) | 2 | Gateway secret and demo access key accept only the exact value |
 | [tests/gcp-kms-signer.test.ts](tests/gcp-kms-signer.test.ts) | 9 | The KMS signer with real Ed25519 signatures, bad KMS signatures, funding-account checks |
 | [tests/provisioning.test.ts](tests/provisioning.test.ts) | 10 | Wallet creation in one transaction, retries, simultaneous sign-ups, audit |

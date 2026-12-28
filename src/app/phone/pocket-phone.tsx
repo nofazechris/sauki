@@ -51,6 +51,7 @@ const nationalDigits = (number: string) => number.replace(/\D/g, "").replace(/^(
  * Sauki on a real phone's whole screen. The number and access key are kept on this phone only.
  * `npm run phone:link` shows a QR code that carries the key after the "#", a part of the address
  * browsers never send to a server; it is removed from the address bar as soon as it is read.
+ * `npm run phone:invite` makes a link for one beta user, with a key for their number only.
  */
 export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: string; explorer: "public" | "testnet"; needsKey: boolean }) {
   const raw = useSyncExternalStore(subscribe, load, () => null);
@@ -58,10 +59,12 @@ export function PocketPhone({ serviceCode, explorer, needsKey }: { serviceCode: 
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
-    const key = new URLSearchParams(window.location.hash.slice(1)).get("key");
+    const link = new URLSearchParams(window.location.hash.slice(1));
+    const key = link.get("key");
     if (!key) return;
     window.history.replaceState(null, "", window.location.pathname);
-    save({ ...parse(load()), key });
+    // A beta user's link also names the one number its key works for.
+    save({ number: link.get("number") ?? parse(load()).number, key });
   }, []);
 
   const digits = nationalDigits(setup.number);

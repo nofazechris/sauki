@@ -25,6 +25,7 @@
     "check:mainnet": "tsx scripts/check-mainnet.ts",
     "ussd": "tsx scripts/ussd.ts",
     "phone:link": "tsx scripts/phone-link.ts",
+    "phone:invite": "tsx scripts/phone-invite.ts",
     "demo:reset": "tsx scripts/demo-reset.ts",
     "kms:address": "tsx scripts/kms-address.ts",
     "clean:appledouble": "find . -name '._*' -not -path './.git/*' -delete"

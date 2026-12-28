@@ -86,6 +86,11 @@ run side by side for a while) before the switch.
    Open `/demo` on the new site and type `SIMULATOR_ACCESS_KEY` to unlock the phone.
    To use it full screen on your own phone, run `npm run phone:link` and point the camera at the code.
    It holds the access key, so never film or share it.
+
+   **Letting a beta user in.** Add their number to `BETA_INVITED_NUMBERS` in Vercel, redeploy, then
+   run `npm run phone:invite`. It checks the number on the live site and copies a message with their
+   private link. That link's key works for their number only. Taking the number off the list and
+   redeploying ends the link. Never give anyone `SIMULATOR_ACCESS_KEY`: it opens every number.
 7. **Monitoring.** Watch for failed payments, a low funding balance and repeated PIN lockouts.
    Audit events are already recorded.
 8. **Legal check.** Holding user funds may fall under SEC and CBN digital-asset rules (see
