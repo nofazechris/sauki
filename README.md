@@ -55,7 +55,7 @@ source, so you can run it yourself with free test money.
 | **Network** | Stellar **mainnet** for the invite-only beta ([details](#closed-beta-on-mainnet)). The copy you run yourself uses Stellar's free test network |
 | **Interface** | USSD menus, which work on every GSM phone, plus a demo phone in the browser that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 188 automated tests, run by GitHub on every push |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 195 automated tests, run by GitHub on every push |
 
 ## Contents
 
@@ -314,20 +314,26 @@ npm test
 npm run test:testnet
 ```
 
-`npm test` runs 188 tests with no network and no database server. `npm run test:testnet` is
+`npm test` runs 195 tests with no network and no database server. `npm run test:testnet` is
 opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
 
 ## Verify it on Stellar
 
-**On mainnet, with real money.** Sauki's first real payment, made from an iPhone on 26 December 2026:
+**On mainnet, with real money.** Two phone numbers opened accounts, and the first real payment went from one to the
+other, made from an iPhone on 26 December 2026. Both numbers belong to the builder:
 
 | What | Transaction |
 |---|---|
+| **First account opened for a phone number** (21 December): one transaction creates the account with 2 XLM and adds the USDC trustline, signed by the funding account and the **user's own key** | [`3f793bfb…d46f`](https://stellar.expert/explorer/public/tx/3f793bfb0d1808245521b13e4f5940bb53fa6e13d4d15df01ded70f91971d46f) |
+| **Second account opened for a phone number** (25 December), the same way | [`90731f4c…b600`](https://stellar.expert/explorer/public/tx/90731f4c12aa21d6a77e9f8213bab848bfef366d8a478c3e9a7bc02edafeb600) |
 | **Payment by phone number**: 0.2 XLM from one user's own account to another's, for a network fee of 0.0000251 XLM | [`af47b547…4d8c`](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c) |
 
 ```bash
 curl https://horizon.stellar.org/transactions/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c
 ```
+
+On an explorer you may also see transfers of 0.0001 XLM to these accounts. They are not from Sauki. They are spam from
+lookalike addresses that copy the first and last characters of a real one, hoping someone pastes the wrong address.
 
 **On Testnet, with free test money.** These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
 `successful` on Horizon. The last row was made on 19 December 2026 on a hosted copy that has since been
@@ -362,7 +368,7 @@ Stellar resets Testnet a few times a year. If these links stop working, run
 | **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), the [demo video](https://youtu.be/k0iEq-2167E), `npm run test:testnet` |
 | **Innovation** | [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds): a checkable Stellar account per phone number, the confirmed result in the same USSD session, single-use signing approvals |
 | **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, what it costs, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [188 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+| **Code quality** | Strict TypeScript, [195 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
 
 ---
 
@@ -452,6 +458,7 @@ What happens when things go wrong:
 | Situation | Result |
 |---|---|
 | The same confirmation arrives twice (network retry, double press) | The second request returns the first result. A unique database constraint on (user, idempotency key) allows only one payment, even when both arrive at once |
+| The session drops before the result is shown, and the sender dials again | **Transaction history** shows the real result: OK, Failed (safe to retry) or Pending (wait). If they start another payment instead, Sauki warns them while an earlier payment is still pending, or when the same payment went through in the last 10 minutes |
 | Not enough USDC, or not enough XLM for the fee and reserve | Refused before signing, with "No money was moved." |
 | Recipient is a Sauki user without a USDC trustline | Sauki adds it automatically: the funding account pays the fee, the recipient's own key signs |
 | Recipient is an outside wallet without a USDC trustline | Refused with a clear message |
@@ -543,7 +550,7 @@ Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **188 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **195 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -551,7 +558,7 @@ Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 
 | Test file | Tests | Covers |
 |---|---|---|
-| [tests/ussd-engine.test.ts](tests/ussd-engine.test.ts) | 29 | Every menu, back and cancel, session expiry, the closed-beta refusal, the 182-character limit on every screen |
+| [tests/ussd-engine.test.ts](tests/ussd-engine.test.ts) | 36 | Every menu, the "could pay twice" warnings, back and cancel, session expiry, the closed-beta refusal, the 182-character limit on every screen |
 | [tests/pin.test.ts](tests/pin.test.ts) | 25 | PIN rules, Argon2id, lockouts, parallel wrong guesses |
 | [tests/payments.test.ts](tests/payments.test.ts) | 20 | Phone and address payments, duplicates (including parallel ones), balances, trustline repair, network failures, pending → settled, expiry, beta limits, deposits, the full demo story |
 | [tests/signing.test.ts](tests/signing.test.ts) | 20 | Approvals, replay, wrong transaction, forged PIN proofs, purpose policy, key ownership, Testnet and mainnet keys kept apart |

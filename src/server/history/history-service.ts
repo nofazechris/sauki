@@ -1,7 +1,8 @@
-import { desc, eq, or } from "drizzle-orm";
+import { and, desc, eq, gte, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { transactions, users } from "@/server/db/schema";
 import type { AppDatabase } from "@/server/db/types";
+import type { PaymentRecipient } from "@/server/payments/port";
 
 export interface HistoryItem {
   readonly id: string;
@@ -15,9 +16,21 @@ export interface HistoryItem {
   readonly transactionHash: string | null;
 }
 
+/** Why sending now could pay twice. */
+export type ResendRisk =
+  /** An earlier payment has no final result yet. */
+  | { readonly kind: "pending" }
+  /** The very same payment went through moments ago. */
+  | { readonly kind: "repeat"; readonly sentAt: Date };
+
 export interface HistoryReader {
   recent(userId: string, limit: number): Promise<HistoryItem[]>;
+  /** Checked before a payment is confirmed, for senders whose last session dropped. */
+  resendRisk(userId: string, payment: { recipient: PaymentRecipient; asset: string; amount: string }, now: Date): Promise<ResendRisk | null>;
 }
+
+/** Sending the same amount to the same person within this time asks first. */
+const REPEAT_WINDOW_MS = 10 * 60_000;
 
 const sender = alias(users, "sender");
 const recipient = alias(users, "recipient");
@@ -63,5 +76,36 @@ export class HistoryService implements HistoryReader {
         transactionHash: tx.stellarTransactionHash,
       };
     });
+  }
+
+  async resendRisk(
+    userId: string,
+    { recipient: to, asset, amount }: { recipient: PaymentRecipient; asset: string; amount: string },
+    now: Date,
+  ): Promise<ResendRisk | null> {
+    const sentByUser = and(eq(transactions.userId, userId), ne(transactions.transactionType, "deposit"));
+    const [pending] = await this.db
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(and(sentByUser, eq(transactions.status, "pending")))
+      .limit(1);
+    if (pending) return { kind: "pending" };
+
+    const [same] = await this.db
+      .select({ sentAt: transactions.createdAt })
+      .from(transactions)
+      .where(
+        and(
+          sentByUser,
+          eq(transactions.status, "successful"),
+          eq(transactions.assetCode, asset),
+          eq(transactions.amount, amount),
+          to.kind === "phone" ? eq(transactions.recipientUserId, to.userId) : eq(transactions.destinationAddress, to.address),
+          gte(transactions.createdAt, new Date(now.getTime() - REPEAT_WINDOW_MS)),
+        ),
+      )
+      .orderBy(desc(transactions.createdAt))
+      .limit(1);
+    return same ? { kind: "repeat", sentAt: same.sentAt } : null;
   }
 }

@@ -11,7 +11,8 @@ import type { FlowContext, StateHandler, Step } from "@/server/ussd/types";
 /**
  * Send money (PRD §10): recipient → asset → amount → summary → PIN → payment.
  * The summary is always shown before the PIN (PRD §13.2). Each summary gets its own
- * idempotency key, so a resent request can never pay twice.
+ * idempotency key, so a resent request can never pay twice. A sender who dials again after a
+ * dropped session starts a new payment, so SEND_WARNING asks first when that could pay twice.
  */
 export const NOT_REGISTERED =
   "This phone number is not registered. The recipient must create an account before you can send money.";
@@ -40,6 +41,11 @@ function recipientLabel(ctx: FlowContext): string {
 
 async function requireWallet(ctx: FlowContext, next: Step): Promise<Step> {
   return (await activeWallet(ctx)) ? next : goto("MAIN", { clear: true, notice: MSG.walletPending });
+}
+
+function recipientOf(ctx: FlowContext): PaymentRecipient {
+  const d = ctx.data;
+  return d.rcptKind === "phone" ? { kind: "phone", userId: String(d.rcptUserId) } : { kind: "address", address: String(d.rcptAddress) };
 }
 
 async function availableOf(ctx: FlowContext, asset: SupportedAssetCode): Promise<string | null> {
@@ -158,9 +164,31 @@ export const sendStates: Record<string, StateHandler> = {
       if (available !== null && toStroops(input) > toStroops(available)) {
         return goto("SEND_AMOUNT", { notice: "Insufficient balance." });
       }
-      return goto("SEND_SUMMARY", { data: { amount: input, idemKey: randomUUID() } });
+      const data = { amount: input, idemKey: randomUUID() };
+      const now = ctx.deps.clock?.() ?? new Date();
+      const risk = await ctx.deps.history.resendRisk(ctx.userId!, { recipient: recipientOf(ctx), asset, amount: input }, now);
+      if (!risk) return goto("SEND_SUMMARY", { data });
+      const minutesAgo = risk.kind === "repeat" ? Math.max(0, Math.floor((now.getTime() - risk.sentAt.getTime()) / 60_000)) : null;
+      return goto("SEND_WARNING", { data: { ...data, sentMinutesAgo: minutesAgo } });
     },
   },
+
+  SEND_WARNING: menu(
+    "required",
+    (ctx) => {
+      const min = ctx.data.sentMinutesAgo;
+      if (typeof min !== "number") return lines("Your last payment is not confirmed yet.", "Sending now could pay twice.");
+      return lines(
+        `You already sent ${formatAmount(String(ctx.data.amount))} ${String(ctx.data.asset)} to ${recipientLabel(ctx)}`,
+        `${min < 1 ? "just now" : `${min} min ago`}. Send it again?`,
+      );
+    },
+    [
+      { label: "Check history", select: () => goto("HISTORY", { clear: true }) },
+      { label: "Send anyway", select: () => goto("SEND_SUMMARY") },
+      { label: "Cancel", select: () => goto("MAIN", { clear: true, notice: "Payment cancelled." }) },
+    ],
+  ),
 
   SEND_SUMMARY: menu(
     "required",
@@ -193,11 +221,9 @@ export const sendStates: Record<string, StateHandler> = {
         }
       }
       const d = ctx.data;
-      const recipient: PaymentRecipient =
-        d.rcptKind === "phone" ? { kind: "phone", userId: String(d.rcptUserId) } : { kind: "address", address: String(d.rcptAddress) };
       const outcome = await ctx.deps.payments.send({
         senderUserId: ctx.userId!,
-        recipient,
+        recipient: recipientOf(ctx),
         asset: d.asset as SupportedAssetCode,
         amount: String(d.amount),
         idempotencyKey: String(d.idemKey),

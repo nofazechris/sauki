@@ -370,6 +370,72 @@ describe("USSD engine", () => {
       expect(payments.requests).toHaveLength(0);
     });
 
+    describe("dialling again after a dropped session", () => {
+      const toSummary = ["2", "1", B, "1", "2", "1"];
+      async function earlier(over: Partial<typeof transactions.$inferInsert>) {
+        const rows = await db.select().from(users);
+        const id = (p: string) => rows.find((u) => u.phoneNumber === p)!.id;
+        await db.insert(transactions).values({
+          userId: id(A), recipientUserId: id(B), transactionType: "send_phone", assetCode: "XLM", amount: "1", createdAt: now, ...over,
+        });
+      }
+      async function again() {
+        const s = await login(A);
+        let r = s.screen;
+        for (const i of toSummary) r = await s.send(i);
+        return { ...s, screen: r };
+      }
+
+      it("warns while the last payment is still pending, whatever it was for", async () => {
+        await earlier({ status: "pending", amount: "0.2" });
+        const s = await again();
+        expect(s.screen.message).toBe(
+          "Your last payment is not confirmed yet.\nSending now could pay twice.\n1. Check history\n2. Send anyway\n3. Cancel",
+        );
+        expect((await s.send("1")).message).toMatch(/^Recent transactions:\n1\. -0\.20 XLM Pending/);
+        expect(payments.requests).toHaveLength(0);
+      });
+
+      it("warns when the same payment already went through, and still allows it on purpose", async () => {
+        await earlier({ status: "successful", createdAt: new Date(now.getTime() - 2 * 60_000) });
+        const s = await again();
+        expect(s.screen.message).toMatch(/^You already sent 1\.00 XLM to \+234 \*\*\* \*\*\* 4567\n2 min ago\. Send it again\?/);
+        expect((await s.send("9")).message).toMatch(/You already sent/); // a wrong key does not skip the warning
+        expect((await s.send("2")).message).toMatch(/^Confirm payment\nSend 1\.00 XLM/);
+        await s.send("1");
+        expect(payments.requests).toHaveLength(0); // the PIN is still needed
+        await s.send(PIN);
+        expect(payments.requests).toHaveLength(1);
+      });
+
+      it("can be cancelled without sending", async () => {
+        await earlier({ status: "pending" });
+        const s = await again();
+        expect((await s.send("3")).message).toMatch(/^Payment cancelled\.\nWelcome back/);
+        expect(payments.requests).toHaveLength(0);
+      });
+
+      it.each([
+        ["failed", { status: "failed" as const }],
+        ["for another amount", { status: "successful" as const, amount: "1.5" }],
+        ["older than 10 minutes", { status: "successful" as const, age: 11 }],
+      ])("does not warn when the earlier payment was %s", async (_, { age = 0, ...over }: { status: "failed" | "successful"; amount?: string; age?: number }) => {
+        await earlier({ ...over, createdAt: new Date(now.getTime() - age * 60_000) });
+        expect((await again()).screen.message).toMatch(/^Confirm payment/);
+      });
+
+      it("warns for a wallet address too, but not about someone else's payments", async () => {
+        const address = Keypair.random().publicKey();
+        await earlier({ status: "successful", recipientUserId: null, transactionType: "send_external", destinationAddress: address });
+        const s = await login(A);
+        for (const i of ["2", "2", address, "2"]) await s.send(i);
+        expect((await s.send("1")).message).toMatch(/^You already sent 1\.00 XLM to G.*\njust now\./);
+        const other = await login(B, "7391");
+        for (const i of ["2", "2", address, "2"]) await other.send(i);
+        expect((await other.send("1")).message).toMatch(/^Confirm payment/);
+      });
+    });
+
     it("gives each summary its own idempotency key", async () => {
       const keys: string[] = [];
       for (let n = 0; n < 2; n++) {
