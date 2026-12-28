@@ -9,6 +9,9 @@ network by dialling a USSD code such as `*384*78#`. Each phone number gets its *
 account**. Payments go to another phone number or to any Stellar address. Every payment needs a
 PIN, and Sauki only says "successful" once Stellar has confirmed it.
 
+**[▶ Watch the demo video](https://youtu.be/k0iEq-2167E)** (2:37): a new account and a real 0.2 XLM payment, from dialling
+the code to the proof on Stellar.
+
 **Website:** [sauki.xyz](https://sauki.xyz) ·
 **Judges:** [run it with one command](#how-to-run) ·
 **Beta invite:** [message me on X](https://x.com/nofazechris) ·
@@ -356,7 +359,7 @@ Stellar resets Testnet a few times a year. If these links stop working, run
 
 | Criterion | Where to look |
 |---|---|
-| **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), `npm run test:testnet` |
+| **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), the [demo video](https://youtu.be/k0iEq-2167E), `npm run test:testnet` |
 | **Innovation** | [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds): a checkable Stellar account per phone number, the confirmed result in the same USSD session, single-use signing approvals |
 | **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, what it costs, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
 | **Code quality** | Strict TypeScript, [188 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
