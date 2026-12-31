@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:testnet": "RUN_TESTNET_TESTS=1 vitest run tests/live",
+    "test:testnet": "RUN_TESTNET_TESTS=1 vitest run tests/live --reporter=default --silent=false",
     "test:kms": "RUN_GCP_KMS_TESTS=1 vitest run tests/live/gcp-kms.test.ts",
     "db:generate": "npm run clean:appledouble && drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
@@ -58,6 +58,9 @@
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "axios": "^1.23.0"
   },
   "license": "MIT"
 }
