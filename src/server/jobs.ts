@@ -28,7 +28,7 @@ export async function startBackgroundJobs(): Promise<void> {
   const run = async () => {
     try {
       const deposits = await services.deposits.syncAll();
-      const settled = await services.payments.reconcilePending();
+      const settled = (await services.payments.reconcilePending()) + ((await services.waiting?.settleDue()) ?? 0);
       await services.sessions.purgeExpired();
       if (deposits || settled) console.log(`[jobs] ${deposits} new deposit(s), ${settled} payment(s) settled`);
     } catch (err) {

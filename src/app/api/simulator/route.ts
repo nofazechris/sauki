@@ -49,8 +49,8 @@ export async function POST(req: Request) {
   }
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
-  const { engine, payments, sessions } = await getServices();
-  settleAfterResponse({ payments, sessions });
+  const { engine, payments, sessions, waiting } = await getServices();
+  settleAfterResponse({ payments, sessions, waiting });
   const res = await engine.handle({ provider: "simulator", ...parsed.data });
   return NextResponse.json(res);
 }

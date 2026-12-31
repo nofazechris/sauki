@@ -1,4 +1,4 @@
-import { Account, Keypair, type Transaction } from "@stellar/stellar-sdk";
+import { Account, type Claimant, FeeBumpTransaction, Keypair, type Transaction } from "@stellar/stellar-sdk";
 import { fromStroops, toStroops } from "@/server/balances/balance-service";
 import { classifyResultCodes, StellarError } from "@/server/stellar/errors";
 import type {
@@ -14,6 +14,19 @@ import { minimumBalanceXlm, resolveNetworkConfig, transactionHashHex } from "@/s
 type Mode = "apply" | "reject" | "timeout_not_applied" | "timeout_applied" | "network_down";
 type Line = { code: string; issuer: string | null; stroops: bigint };
 type State = Map<string, { seq: bigint; lines: Line[] }>;
+/** Money waiting on the ledger until one of its claimants takes it. */
+type Claimable = { code: string; issuer: string | null; stroops: bigint; claimants: Claimant[] };
+
+/** Evaluates the time conditions Sauki uses: "before T" and "not before T". */
+function mayClaim(claimant: Claimant, atUnix: number): boolean {
+  const met = (p: Record<string, unknown>): boolean => {
+    if ("not" in p) return !met(p.not as Record<string, unknown>);
+    if ("before_absolute_time" in p) return atUnix < Number(p.before_absolute_time);
+    if ("unconditional" in p) return true;
+    throw new Error("fake does not support this claim condition");
+  };
+  return met(JSON.parse(JSON.stringify(claimant.predicate)) as Record<string, unknown>);
+}
 
 const FEE_PER_OP = 100n;
 
@@ -25,6 +38,10 @@ const FEE_PER_OP = 100n;
 export class FakeStellarGateway implements StellarGateway {
   readonly network;
   private state: State = new Map();
+  readonly claimables = new Map<string, Claimable>();
+  /** Ledger close time. */
+  clock: () => Date = () => new Date();
+  /** What users signed: for a fee-bump, the transaction inside it. */
   readonly submitted: Transaction[] = [];
   readonly payments: IncomingPayment[] = [];
   private readonly applied = new Map<string, number>();
@@ -70,9 +87,11 @@ export class FakeStellarGateway implements StellarGateway {
     };
   }
 
-  async submitTransaction(tx: Transaction): Promise<SubmitResult> {
+  async submitTransaction(submitted: Transaction | FeeBumpTransaction): Promise<SubmitResult> {
+    const bump = submitted instanceof FeeBumpTransaction ? submitted : null;
+    const tx = bump ? bump.innerTransaction : (submitted as Transaction);
     this.submitted.push(tx);
-    const hash = transactionHashHex(tx);
+    const hash = transactionHashHex(submitted);
     const mode = this.nextMode;
     this.nextMode = "apply";
     if (mode === "reject") {
@@ -80,7 +99,7 @@ export class FakeStellarGateway implements StellarGateway {
       return { status: "failed", hash, error: new StellarError(classifyResultCodes(codes), "rejected", codes) };
     }
     if (mode === "timeout_not_applied" || mode === "network_down") return { status: "pending", hash };
-    const error = this.apply(tx, hash);
+    const error = this.apply(tx, hash, bump);
     if (error) return { status: "failed", hash, error };
     this.applied.set(hash, ++this.ledger);
     if (mode === "timeout_applied") return { status: "pending", hash };
@@ -118,7 +137,13 @@ export class FakeStellarGateway implements StellarGateway {
   }
 
   /** Applies all operations to a copy; commits only if every one succeeds (Stellar is atomic). */
-  private apply(tx: Transaction, hash: string): StellarError | null {
+  private apply(tx: Transaction, hash: string, bump: FeeBumpTransaction | null): StellarError | null {
+    if (bump) {
+      const payer = Keypair.fromPublicKey(bump.feeSource);
+      if (!bump.signatures.some((s) => payer.verify(Buffer.from(bump.hash()), Buffer.from(s.signature.value)))) {
+        return new StellarError("bad_auth", "missing fee payer signature", { transaction: "tx_bad_auth" });
+      }
+    }
     const msgHash = Buffer.from(tx.hash());
     const actors = new Set([tx.source, ...tx.operations.map((op) => op.source ?? tx.source)]);
     for (const key of actors) {
@@ -132,6 +157,9 @@ export class FakeStellarGateway implements StellarGateway {
     const native = (acc: { lines: Line[] }) => acc.lines.find((l) => l.issuer === null)!;
     const reserve = (acc: { lines: Line[] }) => toStroops(minimumBalanceXlm(acc.lines.length - 1).toFixed(7));
     const pending: Parameters<FakeStellarGateway["record"]>[] = [];
+    const created = new Map<string, Claimable>();
+    const claimed = new Set<string>();
+    let sponsoring: string | null = null;
 
     const src = draft.get(tx.source);
     if (!src) return new StellarError("destination_missing", "no source", { transaction: "tx_no_source_account" });
@@ -139,11 +167,15 @@ export class FakeStellarGateway implements StellarGateway {
       const codes = { transaction: "tx_bad_seq" };
       return new StellarError(classifyResultCodes(codes), "bad sequence", codes);
     }
-    const fee = FEE_PER_OP * BigInt(tx.operations.length);
-    if (native(src).stroops - fee < 0n) return new StellarError("insufficient_reserve", "fee", { transaction: "tx_insufficient_balance" });
-    native(src).stroops -= fee;
+    // A fee-bump counts as one more operation, and its fee source pays for all of them.
+    const fee = FEE_PER_OP * BigInt(tx.operations.length + (bump ? 1 : 0));
+    const payer = bump ? draft.get(bump.feeSource) : src;
+    if (!payer || native(payer).stroops - fee < 0n) {
+      return new StellarError(bump ? "network_unavailable" : "insufficient_reserve", "fee", { transaction: "tx_insufficient_balance" });
+    }
+    native(payer).stroops -= fee;
 
-    for (const op of tx.operations) {
+    for (const [index, op] of tx.operations.entries()) {
       const actor = draft.get(op.source ?? tx.source);
       if (!actor) return fail("op_no_source_account");
       if (op.type === "createAccount") {
@@ -175,10 +207,37 @@ export class FakeStellarGateway implements StellarGateway {
         from.stroops -= amt;
         to.stroops += amt;
         pending.push(["payment", op.source ?? tx.source, op.destination, code, issuer, op.amount, hash]);
+      } else if (op.type === "beginSponsoringFutureReserves") {
+        sponsoring = op.sponsoredId;
+      } else if (op.type === "endSponsoringFutureReserves") {
+        if (sponsoring !== (op.source ?? tx.source)) return fail("op_not_sponsored");
+        sponsoring = null;
+      } else if (op.type === "createClaimableBalance") {
+        const asset = op.asset as { code: string; issuer?: string; isNative(): boolean };
+        const code = asset.isNative() ? "XLM" : asset.code;
+        const issuer = asset.isNative() ? null : (asset.issuer ?? null);
+        const from = actor.lines.find((l) => l.code === code && l.issuer === issuer);
+        const amt = toStroops(op.amount);
+        if (sponsoring !== (op.source ?? tx.source)) return fail("op_low_reserve"); // the sender would have to lock 1 XLM
+        if (!from || from.stroops - amt < (issuer === null ? reserve(actor) : 0n)) return fail("op_underfunded");
+        from.stroops -= amt;
+        created.set(tx.getClaimableBalanceId(index), { code, issuer, stroops: amt, claimants: op.claimants });
+      } else if (op.type === "claimClaimableBalance") {
+        const c = this.claimables.get(op.balanceId);
+        if (!c || claimed.has(op.balanceId)) return fail("op_does_not_exist");
+        const claimant = c.claimants.find((x) => x.destination === (op.source ?? tx.source));
+        if (!claimant || !mayClaim(claimant, this.clock().getTime() / 1000)) return fail("op_cannot_claim");
+        const line = actor.lines.find((l) => l.code === c.code && l.issuer === c.issuer);
+        if (!line) return fail("op_no_trust");
+        line.stroops += c.stroops;
+        claimed.add(op.balanceId);
       } else {
         return new StellarError("unknown", `fake does not support ${op.type}`);
       }
     }
+    if (sponsoring) return new StellarError("unknown", "sponsorship left open", { transaction: "tx_bad_sponsorship" });
+    for (const [id, c] of created) this.claimables.set(id, c);
+    for (const id of claimed) this.claimables.delete(id);
     src.seq += 1n;
     this.state = draft;
     for (const p of pending) this.record(...p);

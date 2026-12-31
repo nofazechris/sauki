@@ -2,7 +2,7 @@ import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import { recordAuditEvent } from "@/server/audit/audit";
 import { decoyHash, hashPin, isPinHash, verifyPinHash } from "@/server/auth/pin-hash";
 import { checkPinPolicy, type PinPolicy, type PinPolicyError } from "@/server/auth/pin-policy";
-import { mintPinVerification, type PinVerification } from "@/server/auth/pin-proof";
+import { consumePinVerification, mintPinVerification, type PinVerification } from "@/server/auth/pin-proof";
 import { users } from "@/server/db/schema";
 import type { AppDatabase } from "@/server/db/types";
 
@@ -71,6 +71,17 @@ export class PinService {
       return { ok: true, proof: mintPinVerification(userId, now.getTime()) };
     }
     return this.recordFailure(userId, now);
+  }
+
+  /**
+   * Replaces a user's PIN. Needs a fresh proof that they just entered the current one, which is
+   * used up, and a hash from `createPinHash`, so the PIN rules were already applied.
+   */
+  async changePin(userId: string, currentPin: PinVerification, newPinHash: string): Promise<void> {
+    if (!isPinHash(newPinHash)) throw new Error("changePin() requires an Argon2id hash from createPinHash");
+    consumePinVerification(currentPin, userId, this.clock().getTime());
+    await this.db.update(users).set({ pinHash: newPinHash }).where(eq(users.id, userId));
+    await recordAuditEvent(this.db, { userId, eventType: "auth.pin_changed", metadata: {} });
   }
 
   private async recordFailure(userId: string, now: Date): Promise<PinCheck> {

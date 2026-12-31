@@ -1,5 +1,5 @@
-import { Keypair, type Transaction } from "@stellar/stellar-sdk";
-import { assertPlatformOperationsAllowed } from "@/server/signing/policy";
+import { Keypair, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
+import { assertFeeBumpAllowed, assertPlatformOperationsAllowed } from "@/server/signing/policy";
 import type { PlatformSigner } from "@/server/signing/types";
 
 /**
@@ -18,6 +18,11 @@ export class EnvPlatformSigner implements PlatformSigner {
 
   async sign(tx: Transaction): Promise<void> {
     assertPlatformOperationsAllowed(tx, this.publicKey);
+    tx.sign(this.keypair);
+  }
+
+  async signFeeBump(tx: FeeBumpTransaction): Promise<void> {
+    assertFeeBumpAllowed(tx, this.publicKey);
     tx.sign(this.keypair);
   }
 }

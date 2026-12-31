@@ -5,7 +5,7 @@ import { AuthService } from "@/server/auth/auth-service";
 import { PinService } from "@/server/auth/pin-service";
 import { SessionService } from "@/server/auth/sessions";
 import { BalanceService } from "@/server/balances/balance-service";
-import { transactions, users } from "@/server/db/schema";
+import { transactions, users, ussdSessions, wallets } from "@/server/db/schema";
 import type { AppDatabase } from "@/server/db/types";
 import { HistoryService } from "@/server/history/history-service";
 import { PaymentsNotEnabled, type PaymentOutcome, type PaymentRequest, type PaymentsPort } from "@/server/payments/port";
@@ -281,7 +281,77 @@ describe("USSD engine", () => {
       await s.send("6");
       expect((await s.send("1")).message).toMatch(/Number: \+2348031234567\nCountry: Nigeria\nWallet: Active\nNetwork: Stellar Testnet/);
       await s.send("0");
-      expect(await s.send("2")).toEqual({ type: "END", message: "You have been logged out. Goodbye." });
+      expect(await s.send("3")).toEqual({ type: "END", message: "You have been logged out. Goodbye." });
+    });
+
+    it("explains when the wallet is still being set up, on one screen", async () => {
+      const s = await login(A);
+      await db.update(wallets).set({ provisioningStatus: "pending" });
+      await s.send("2");
+      expect((await s.send("1")).message).toMatch(/^Your wallet is still being set up\. Try again soon\.\nWelcome back\n1\. /);
+    });
+
+    describe("changing the PIN", () => {
+      const NEW = "7391";
+      /** Logs in and opens Settings > Change PIN. */
+      async function openChangePin() {
+        const s = await login(A);
+        await s.send("6");
+        expect((await s.send("2")).message).toBe("Choose a new 4-6 digit PIN:\n0. Back");
+        return s;
+      }
+      const loginText = async (pin: string) => (await login(A, pin)).screen.message;
+
+      it("saves the new PIN only after the current one, and the old one stops working", async () => {
+        const s = await openChangePin();
+        expect((await s.send(NEW)).message).toBe("Enter the new PIN again:");
+        expect((await s.send(NEW)).message).toBe("Now enter your current PIN to save the change:");
+        expect(await loginText(PIN)).toContain("Welcome back"); // nothing has changed yet
+        const done = await s.send(PIN);
+        expect(done).toEqual({ type: "END", message: expect.stringContaining("Your PIN has been changed.") });
+        expect(await loginText(PIN)).toContain("Wrong PIN. 2 attempts left.");
+        expect(await loginText(NEW)).toContain("Welcome back");
+      });
+
+      it("refuses weak, mismatched and unchanged PINs", async () => {
+        const s = await openChangePin();
+        expect((await s.send("1234")).message).toContain("That PIN is too easy to guess.");
+        expect((await s.send("12")).message).toContain("PIN must be 4-6 digits.");
+        await s.send(NEW);
+        expect((await s.send("7392")).message).toContain("PINs did not match.");
+        await s.send(PIN);
+        await s.send(PIN);
+        expect((await s.send(PIN)).message).toContain("That is already your PIN.");
+        expect(await loginText(PIN)).toContain("Welcome back");
+      });
+
+      it("counts wrong current PINs and locks the account like any other PIN entry", async () => {
+        const s = await openChangePin();
+        await s.send(NEW);
+        await s.send(NEW);
+        expect((await s.send("1111")).message).toContain("Wrong PIN. 2 attempts left.");
+        await s.send("1111");
+        expect(await s.send("1111")).toEqual({ type: "END", message: expect.stringContaining("Your account is locked") });
+        const [u] = await db.select().from(users);
+        expect(u!.lockedUntil).not.toBeNull();
+      });
+
+      it("closes the user's other open sessions", async () => {
+        const other = await login(A);
+        const s = await openChangePin();
+        await s.send(NEW);
+        await s.send(NEW);
+        await s.send(PIN);
+        expect((await other.send("1")).message).not.toContain("USDC");
+      });
+
+      it("never keeps the new PIN in the session, only its hash", async () => {
+        const s = await openChangePin();
+        await s.send(NEW);
+        const rows = JSON.stringify(await db.select().from(ussdSessions));
+        expect(rows).not.toContain(NEW);
+        expect(rows).toContain("$argon2id$");
+      });
     });
   });
 
@@ -315,7 +385,7 @@ describe("USSD engine", () => {
       expect((await s.send("abc")).message).toMatch(/^Enter a valid amount/);
       expect((await s.send("5")).message).toMatch(/^Insufficient balance\./);
       expect((await s.send("1.25")).message).toBe(
-        "Confirm payment\nSend 1.25 XLM\nTo +234 *** *** 4567\nNetwork fee: 0.00001 XLM (max 0.005)\n1. Confirm\n2. Cancel",
+        "Confirm payment\nSend 1.25 XLM\nTo +234 *** *** 4567\nNetwork fee: free, paid by Sauki\n1. Confirm\n2. Cancel",
       );
       expect((await s.send("1")).message).toBe("Enter your PIN to confirm:");
       expect((await s.send("0000")).message).toMatch(/^Wrong PIN\. 2 attempts left\./);

@@ -3,7 +3,9 @@ import type { SupportedAssetCode } from "@/server/stellar/network";
 
 export type PaymentRecipient =
   | { readonly kind: "phone"; readonly userId: string }
-  | { readonly kind: "address"; readonly address: string };
+  | { readonly kind: "address"; readonly address: string }
+  /** A number that isn't on Sauki yet: the money waits on Stellar for its owner. */
+  | { readonly kind: "new_number"; readonly phone: string };
 
 export interface PaymentRequest {
   readonly senderUserId: string;
@@ -28,6 +30,12 @@ export type PaymentFailure =
   | "expired"
   /** Above the closed-beta per-payment or 24-hour limit. */
   | "limit_exceeded"
+  /** The address belongs to a service (usually an exchange) that needs a memo, which Sauki can't send. */
+  | "memo_required"
+  /** The new number joined between the summary and the PIN: send again, as a normal payment. */
+  | "recipient_just_joined"
+  /** Too many payments already waiting for people to join. */
+  | "too_many_waiting"
   | "rejected";
 
 export type PaymentOutcome =

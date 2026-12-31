@@ -7,7 +7,7 @@ it. The database holds only each key's name and Stellar address.
 
 Before KMS is asked to sign, Sauki runs the same checks as before: a single-use authorisation
 bound to that exact transaction, a fresh PIN check for payments, the operation policy (the
-funding account can only create accounts and pay fees), and the user's ownership of the key.
+funding account can only create accounts, pay fees and lend reserves), and the user's ownership of the key.
 
 Code: `src/server/signing/gcp-kms.ts` (signer) and `src/server/signing/gcp-kms-client.ts`
 (Google calls). Tests: `tests/gcp-kms-signer.test.ts`, plus the opt-in

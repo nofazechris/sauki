@@ -1,7 +1,7 @@
-import { Asset, Networks, type Transaction } from "@stellar/stellar-sdk";
+import { Asset, Networks, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 
 /** Hex transaction hash, as shown on Horizon and block explorers. */
-export function transactionHashHex(tx: Transaction): string {
+export function transactionHashHex(tx: Transaction | FeeBumpTransaction): string {
   return Buffer.from(tx.hash()).toString("hex");
 }
 
@@ -28,7 +28,7 @@ export interface StellarNetworkConfig {
 /**
  * The most Sauki offers per operation, in stroops (0.005 XLM). Stellar charges the going rate,
  * normally 100 stroops, so a generous cap costs nothing extra but still gets through when the
- * network is busy. Keep FEE_TEXT in ussd/flows/send.ts in step.
+ * network is busy.
  */
 export const MAX_FEE_PER_OPERATION = 50_000n;
 

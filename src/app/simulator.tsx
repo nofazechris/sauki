@@ -227,6 +227,7 @@ export function Simulator({ serviceCode, network, needsKey }: { serviceCode: str
                 <li>Choose the first person and press <b className="text-ink">Get test funds</b>.</li>
                 <li>Dial as the first person: <b className="text-ink">2</b> to log in, then <b className="text-ink">2 Send money</b> to the second person&apos;s number.</li>
                 <li>Dial as the second person and check the balance and history.</li>
+                <li>Now send money to <b className="text-ink">a number that isn&apos;t on Sauki</b>. It waits on Stellar for its owner: type that number in the box above, dial, and create the account to receive it.</li>
               </ol>
 
             </>

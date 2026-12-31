@@ -32,7 +32,8 @@ keep the numbers exact.
   doesn't work from a real SIM yet, so never show it being dialled in a phone's own call app.
 - Say "**38 billion dollars** in crypto activity" (July 2025 to June 2026) and "**third** for grassroots
   adoption" (Chainalysis 2026). Older reports give other totals; don't mix them.
-- Don't say an account is made for somebody who gets money without one. Sauki refuses that payment.
+- Don't say an account is made for somebody who gets money without one. On mainnet Sauki refuses that
+  payment. On Testnet the money waits on Stellar, and the account is opened when its owner joins.
 - Only say "real money" over clips of real mainnet payments. The test copy uses test money.
 
 ## Record the phone screen

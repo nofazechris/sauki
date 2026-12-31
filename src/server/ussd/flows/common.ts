@@ -4,7 +4,7 @@ import { end, goto, type FlowContext, type StateHandler, type Step } from "@/ser
 
 export const MSG = {
   invalidChoice: "Invalid choice.",
-  walletPending: "Your wallet is still being set up. Please try again in a minute.",
+  walletPending: "Your wallet is still being set up. Try again soon.",
   notRegistered: "This number is not registered. Dial again and choose 1 to create an account.",
   unavailable: "Service temporarily unavailable. Please try again.",
   accountUnavailable: "This account is not available. Please contact support.",

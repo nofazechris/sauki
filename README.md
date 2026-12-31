@@ -7,7 +7,7 @@
 Sauki lets anyone with a basic mobile phone hold and send **USDC** and **XLM** on the **Stellar**
 network by dialling a USSD code such as `*384*78#`. Each phone number gets its **own Stellar
 account**. Payments go to another phone number or to any Stellar address. Every payment needs a
-PIN, and Sauki only says "successful" once Stellar has confirmed it.
+PIN, Sauki pays the network fee, and it only says "successful" once Stellar has confirmed it.
 
 **[▶ Watch the demo video](https://youtu.be/k0iEq-2167E)** (2:37): a new account and a real 0.2 XLM payment, from dialling
 the code to the proof on Stellar.
@@ -17,9 +17,10 @@ the code to the proof on Stellar.
 **Beta invite:** [message me on X](https://x.com/nofazechris) ·
 Built by [NoFazeChris](https://github.com/nofazechris) for **Stellar Hacks: Full Orbit 2026**
 
-![Four real Sauki screens: dialling the code, the welcome menu, confirming a payment, and payment successful](docs/images/sauki-screens.png)
+![Four real Sauki screens: confirming a free 5 USDC payment, the money waiting for a number that is not on Sauki, that number dialling in to find 5 USDC waiting, and the 5 USDC in its new account](docs/images/sauki-screens.png)
 
-*Real screens from the demo phone, running on Stellar's test network.*
+*Sending 5 USDC to a number that isn't on Sauki yet, and its owner collecting it. Real screens from the demo phone,
+running on Stellar's test network.*
 
 ---
 
@@ -43,23 +44,24 @@ Every line was written during the hackathon; the first commit is from 16 Decembe
 online on Stellar's main network as an invite-only closed beta, and the whole project is open
 source, so you can run it yourself with free test money.
 
-> **Honest status (26 December 2026).** Sauki works with real money. On 26 December its first
+> **Honest status (31 December 2026).** Sauki works with real money. On 26 December its first
 > mainnet payment, 0.2 XLM from one phone number to another, was
 > [confirmed on Stellar](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c).
-> The beta has two invited numbers so far. `*384*78#` is a demo code: it works
-> on Sauki's demo phone, and mobile networks don't answer it yet
-> ([what's left](#whats-left-before-a-wider-launch)).
+> Three phone numbers have accounts there: two are mine, and the third belongs to the first outside
+> user, who came from X and joined on 30 December. Sending to a number that hasn't joined works on Testnet only for
+> now. `*384*78#` is a demo code: it works on Sauki's demo phone, and mobile networks don't answer
+> it yet ([what's left](#whats-left-before-a-wider-launch)).
 
 | | |
 |---|---|
 | **Network** | Stellar **mainnet** for the invite-only beta ([details](#closed-beta-on-mainnet)). The copy you run yourself uses Stellar's free test network |
 | **Interface** | USSD menus, which work on every GSM phone, plus a demo phone in the browser that uses the same backend |
 | **Market** | Nigeria (+234) first: about 200M mobile lines and 669M USSD banking transactions in 2025 ([research](docs/MARKET.md)) |
-| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 200 automated tests, run by GitHub on every push |
+| **Code** | Next.js 16 + TypeScript (strict), PostgreSQL (Neon) + Drizzle, official Stellar SDK, 229 automated tests, run by GitHub on every push |
 
 ## Contents
 
-- **The project:** [The story](#the-story) · [The problem](#the-problem) · [The solution](#the-solution) · [How it works for a user](#how-it-works-for-a-user) · [Why Stellar](#why-stellar) · [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds) · [Market: why Nigeria first](#market-why-nigeria-first) · [What is real and what is not](#what-is-real-and-what-is-not) · [Roadmap](#roadmap)
+- **The project:** [The story](#the-story) · [The problem](#the-problem) · [The solution](#the-solution) · [How it works for a user](#how-it-works-for-a-user) · [Why Stellar](#why-stellar) · [What's new in Sauki](#whats-new-in-sauki) · [Market: why Nigeria first](#market-why-nigeria-first) · [What is real and what is not](#what-is-real-and-what-is-not) · [Roadmap](#roadmap)
 - **For judges:** [How to run](#how-to-run) · [Verify it on Stellar](#verify-it-on-stellar) · [Judging criteria map](#judging-criteria-map)
 - **How it's built:** [Architecture](#architecture) · [How a payment works](#how-a-payment-works) · [Security model](#security-model) · [Closed beta on mainnet](#closed-beta-on-mainnet) · [Code quality and tests](#code-quality-and-tests) · [Hosting and a real gateway](#hosting-and-a-real-gateway) · [Project structure](#project-structure) · [Configuration reference](#configuration-reference) · [Licence](#licence)
 
@@ -90,7 +92,9 @@ Sauki puts a Stellar wallet behind a USSD menu.
   balances in a database. Each user's money sits in their own account on the Stellar ledger, and
   balances are read live from the network.
 - **Pay by phone number.** Send USDC or XLM to another Sauki user by typing their number, or to
-  any Stellar address (an exchange, a friend's wallet, a merchant).
+  any Stellar address that doesn't need a memo (a friend's wallet, a merchant). Sauki pays the fee.
+- **Pay people who haven't joined.** On Testnet, money sent to a new number waits on Stellar until
+  its owner dials in, and returns to you after 7 days if they don't.
 - **Get paid from anywhere.** Anyone can send USDC or XLM to a user's Stellar address. Sauki
   detects the deposit and shows it in the user's history.
 - **Built for real money.** PIN lockouts, single-use signing approvals, duplicate-payment
@@ -108,18 +112,20 @@ screen the test suite produces.
 ```
 *384*78#
 └─ Welcome to Sauki
+   ├─ (5.00 USDC waiting for you!)    (only if someone has sent this number money)
    ├─ 1. Create account ─ confirm number ─ choose PIN ─ repeat PIN ─ wallet created on Stellar
    ├─ 2. Login ─ PIN
    │   └─ Welcome back
    │      ├─ 1. Check balance            (live from Stellar: USDC and XLM)
    │      ├─ 2. Send money
    │      │   ├─ 1. To phone number      ─ number ─ "Send to registered user +234 *** *** 9876?"
+   │      │   │                            (not on Sauki yet? the money waits 7 days for them: Testnet)
    │      │   └─ 2. To Stellar wallet address ─ G… address
    │      │       └─ asset (USDC / XLM) ─ amount ─ summary with fee ─ PIN ─ result + Ref
    │      ├─ 3. Receive money            (your address, or your phone number)
    │      ├─ 4. Transaction history      (sent, received and deposits, with Stellar refs)
    │      ├─ 5. My wallet address        (the full address, which fits one screen)
-   │      └─ 6. Account settings         (account details, log out)
+   │      └─ 6. Account settings         (account details, change PIN, log out)
    └─ 3. Help
 ```
 
@@ -129,7 +135,7 @@ screen the test suite produces.
 Confirm payment            Enter your PIN to confirm:     Payment successful.
 Send 10.00 USDC                                           10.00 USDC to +234 *** *** 9876
 To +234 *** *** 9876                                      Ref: 6fc2c269ba855484886...
-Network fee: 0.00001 XLM (max 0.005)                      (the full 64-character Stellar hash)
+Network fee: free, paid by Sauki                          (the full 64-character Stellar hash)
 1. Confirm
 2. Cancel
 ```
@@ -142,24 +148,23 @@ user sees that the payment is awaiting confirmation, and the background job sett
 
 | Need | What Stellar gives |
 |---|---|
-| Small payments must be cheap | Each payment normally costs **0.00001 XLM** in network fees (100 stroops, a tiny fraction of a cent). When Stellar is busy Sauki offers up to 0.005 XLM so the payment still goes through |
+| Small payments must be free for the user | **Fee-bump transactions** let Sauki pay the fee of a payment signed by the user's own key: normally **0.00002 XLM**, a tiny fraction of a cent. When Stellar is busy Sauki offers up to 0.01 XLM so the payment still goes through |
+| Money must be able to reach someone with no account yet | **Claimable balances** hold it on the ledger with two rules Stellar enforces: only the recipient can take it for 7 days, then only the sender. **Sponsored reserves** mean the sender locks no XLM for it |
 | USSD sessions last about 3 minutes | Transactions **settle in about 5 seconds**, so the user sees the result in the same session |
 | People want dollars, not volatile coins | **Circle's USDC** is issued natively on Stellar |
 | Each user needs their own wallet | Accounts are cheap to open: Sauki opens each with 2 to 3 XLM, which covers the reserves and the USDC trustline |
 | Later: cash in and cash out in naira | Stellar's **anchor** network (SEP-24) is the standard route; see the [roadmap](#roadmap) |
 
-## What already exists, and what Sauki adds
+## What's new in Sauki
 
-Sauki is not the first crypto service over USSD, and not the first on Stellar.
-
-| Service | What its own pages say |
-|---|---|
-| [Machankura](https://8333.mobi/) | Bitcoin over Lightning, sent to a phone number. USSD codes in several African countries, including Nigeria |
-| [Kotani Pay](https://kotanipay.com/) | Blockchain wallets and cash-out over USSD for basic phones. Its [Stellar Community Fund page](https://communityfund.stellar.org/submissions/rec9ylKAGxTVT4Lex) describes a short-code wallet on Stellar |
-| [Stax](https://stellar.org/press/fintech-stax-gets-additional-backing-from-stellar-development-foundation-to-build-affordable-borderless-payment-solution-in-africa) | An Android app that runs USSD codes for you, with a USDC wallet on Stellar planned in 2022 |
-
-What Sauki brings together, all of it checkable in this repository:
-
+- **Send dollars to a number that isn't on Sauki yet** *(Testnet today)*. You type any Nigerian
+  number. If its owner hasn't joined, the money waits for them on Stellar as a claimable balance.
+  They dial `*384*78#`, see "5.00 USDC waiting for you!", choose a PIN, and it lands in their new
+  account. If they don't join within 7 days, it goes back to the sender. The ledger enforces both
+  halves, and the money never passes through an account of Sauki's. [See it on Stellar](#verify-it-on-stellar).
+- **No fees, and no XLM needed to send dollars.** Sauki pays the Stellar fee of every payment with a
+  fee-bump transaction. The user's own key still signs the payment, and the account that pays the
+  fee can't change it. Someone holding only USDC can send all of it.
 - **A dollar balance you can look up.** Each phone number has its own Stellar account holding
   Circle's USDC. Anyone can check a balance or payment on a public explorer, not only in Sauki.
 - **The final answer in the same session.** Stellar settles in about 5 seconds, so the caller hears
@@ -195,7 +200,8 @@ adding a country is a small change in [src/server/phone/countries.ts](src/server
 
 | Cost | Amount | Who pays |
 |---|---|---|
-| Sending a payment | 0.00001 XLM, less than ₦0.01 | The sender, on Stellar |
+| Sending a payment | 0.00002 XLM, less than ₦0.01 | Sauki. The sender pays nothing |
+| Holding a payment for a new number (Testnet) | 1 XLM set aside while it waits, then released | Sauki. At most 3 waiting payments for each sender |
 | A USSD session | About ₦6.98, the rate set for bank USSD | The caller's airtime, if networks apply that rate |
 | Opening a wallet | 2 to 3 XLM, about ₦330 to ₦500 in December 2026 | Sauki. Most of it stays in the user's account as Stellar's reserve |
 
@@ -208,7 +214,10 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 
 | Part | Status |
 |---|---|
-| Stellar accounts, trustlines, payments, deposits | **Real** Stellar transactions, confirmed on Horizon. The ones listed here are on Testnet |
+| Stellar accounts, trustlines, payments, deposits | **Real** Stellar transactions, confirmed on Horizon. Links for [both networks](#verify-it-on-stellar) |
+| Network fees paid by Sauki | **Real**, on every payment on both networks since 31 December 2026 |
+| Sending to a number that isn't on Sauki | **Real, on Testnet only.** On mainnet the beta is invite-only, so Sauki refuses the payment and says the number isn't registered |
+| Who holds the keys | **Sauki does, for its users.** A basic phone can't store a key, so the server keeps each one encrypted and signs only after the right PIN. See the [security model](#security-model) |
 | Balances and history | **Real**: balances read live from Stellar; history from the database and Stellar's payment feed |
 | USSD menus and engine | **Real**: the same code serves the browser simulator and the gateway webhook |
 | Demo phone in the browser | A **stand-in for the phone network**, so you choose the phone number. Open to everyone on Testnet; on mainnet it is locked with a private key for the team |
@@ -225,7 +234,10 @@ sources in [docs/MARKET.md](docs/MARKET.md).
 3. **Cash in and cash out** through licensed Stellar anchors (SEP-24), so users can turn naira
    into USDC and back.
 4. **More countries** where USSD is common: Ghana, Kenya, South Africa.
-5. **SMS receipts** for incoming payments.
+5. **SMS receipts** for incoming payments, and a text to people who have money waiting.
+6. **Sending to any number on mainnet**, once sign-up is open to everyone.
+7. **Resetting a forgotten PIN** with an identity check. Today a user can change a PIN they know, but
+   nobody can reset one that is lost.
 
 ---
 
@@ -277,6 +289,10 @@ Every setting is listed in the [configuration reference](#configuration-referenc
    `1` USDC, `10`, `1` Confirm, PIN. You'll see **Payment successful** with a Stellar reference.
    Click **View on explorer** to open it on stellar.expert.
 5. Dial as Tunde: `1` Check balance shows 10 USDC. `4` Transaction history shows the payment.
+6. Send money to someone who has never used Sauki: dial as Amina and send `5` USDC to any other
+   Nigerian number, such as `08121239876`. Type that number in the box on the demo page and dial.
+   It says **5.00 USDC waiting for you!** Create the account, and the money moves into it.
+7. Change a PIN: `6` Account settings, `2` Change PIN.
 
 `npm run demo:reset` wipes the local demo database (it refuses to touch a Neon database).
 
@@ -314,19 +330,24 @@ npm test
 npm run test:testnet
 ```
 
-`npm test` runs 200 tests with no network and no database server. `npm run test:testnet` is
+`npm test` runs 229 tests with no network and no database server. `npm run test:testnet` is
 opt-in: it creates real Testnet wallets and runs the whole demo story, printing explorer links.
 
 ## Verify it on Stellar
 
-**On mainnet, with real money.** Two phone numbers opened accounts, and the first real payment went from one to the
-other, made from an iPhone on 26 December 2026. Both numbers belong to the builder:
+**On mainnet, with real money.** The first real payment was made from an iPhone on 26 December 2026, and a payment
+back the other way followed on 28 December. Both of those numbers belong to the builder. The third account belongs to
+the first outside user, who came from X:
 
 | What | Transaction |
 |---|---|
 | **First account opened for a phone number** (21 December): one transaction creates the account with 2 XLM and adds the USDC trustline, signed by the funding account and the **user's own key** | [`3f793bfb…d46f`](https://stellar.expert/explorer/public/tx/3f793bfb0d1808245521b13e4f5940bb53fa6e13d4d15df01ded70f91971d46f) |
 | **Second account opened for a phone number** (25 December), the same way | [`90731f4c…b600`](https://stellar.expert/explorer/public/tx/90731f4c12aa21d6a77e9f8213bab848bfef366d8a478c3e9a7bc02edafeb600) |
+| **First outside user's account** (30 December), the same way | [`5794d514…271b`](https://stellar.expert/explorer/public/tx/5794d51409fa932dcd2137f93a72ee9ea9518fc23a0e5d9ddff70b0b07ed271b) |
 | **Payment by phone number**: 0.2 XLM from one user's own account to another's, for a network fee of 0.0000251 XLM | [`af47b547…4d8c`](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c) |
+| **Payment back the other way** (28 December): 0.5 XLM from the second user's own account to the first, for a network fee of 0.00001 XLM | [`974572f3…28cd`](https://stellar.expert/explorer/public/tx/974572f3c14d7fdadd3b52e58b7c3d2d5d030f436d204c14ee08418f1f8f28cd) |
+
+Those two payments were made while senders still paid their own network fee. Sauki has paid it since 31 December.
 
 ```bash
 curl https://horizon.stellar.org/transactions/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c
@@ -335,7 +356,18 @@ curl https://horizon.stellar.org/transactions/af47b547ef32217d8ae7ab7ea1e57a98dd
 On an explorer you may also see transfers of 0.0001 XLM to these accounts. They are not from Sauki. They are spam from
 lookalike addresses that copy the first and last characters of a real one, hoping someone pastes the wrong address.
 
-**On Testnet, with free test money.** These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
+**On Testnet, with free test money: the newest features.** Made by `npm run test:testnet` on 31 December 2026, with its
+own test USDC:
+
+| What | Transaction |
+|---|---|
+| **Fee paid by Sauki**: 10 USDC from user A to user B. The fee account is Sauki's, the payment's source is A's own account | [`21a6574c…1211`](https://stellar.expert/explorer/testnet/tx/21a6574c4645873f9bddc0206fe6c6cf004693ab312dedab4115acfff06b1211) |
+| **Sent to a number that isn't on Sauki**: 5 USDC set aside on the ledger | [`c774e090…ae69`](https://stellar.expert/explorer/testnet/tx/c774e0909d9bf9dfbd973d120d224ab9768bef1e1eaf21b60e4cbe257b89ae69) |
+| **Its owner joined**: the 5 USDC moves into their new account | [`89c6b872…641f`](https://stellar.expert/explorer/testnet/tx/89c6b872a939ecae67f84b022fc17f2bbb76dcde17256fa9343202e66f6c641f) |
+| **Sent to a number whose owner never joined**: 3 USDC set aside, with a 15-second wait instead of 7 days | [`7a29caa3…8eec`](https://stellar.expert/explorer/testnet/tx/7a29caa30fe3f70f408b4df1d72693bcec9b90dc541fca36f46cb0f62e0e8eec) |
+| **It came back**: the 3 USDC returns to the sender | [`463fd7a2…a3d0`](https://stellar.expert/explorer/testnet/tx/463fd7a2d449940dd24fe6314455e94c3b3f3f7751cb12b3357dddde5421a3d0) |
+
+**On Testnet: the first version.** These are real Testnet transactions made by Sauki's code on 16 December 2026, all confirmed
 `successful` on Horizon. The last row was made on 19 December 2026 on a hosted copy that has since been
 retired. The first four came from the automated live demo story
 (`npm run test:testnet`), which uses its own test USDC issuer. The fifth came from clicking
@@ -366,9 +398,9 @@ Stellar resets Testnet a few times a year. If these links stop working, run
 | Criterion | Where to look |
 |---|---|
 | **Working product** | [One command to run](#how-to-run), a [terminal phone](#dial-without-the-browser) on the real gateway webhook, [verified Testnet transactions](#verify-it-on-stellar), the `/demo` simulator, the [two-minute demo](#the-two-minute-demo), the [demo video](https://youtu.be/k0iEq-2167E), `npm run test:testnet` |
-| **Innovation** | [What already exists, and what Sauki adds](#what-already-exists-and-what-sauki-adds): a checkable Stellar account per phone number, the confirmed result in the same USSD session, single-use signing approvals |
+| **Innovation** | [What's new in Sauki](#whats-new-in-sauki): dollars sent to a number that hasn't joined yet, network fees paid by Sauki, a checkable Stellar account per phone number, the confirmed result in the same USSD session |
 | **Market fit** | [Nigeria research](#market-why-nigeria-first) with sources, a clear first user group, what it costs, and a [closed-beta plan](#closed-beta-on-mainnet) with an invite list and limits |
-| **Code quality** | Strict TypeScript, [200 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
+| **Code quality** | Strict TypeScript, [229 tests run on every push](#code-quality-and-tests), the [security model](#security-model), [failure handling](#how-a-payment-works) |
 
 ---
 
@@ -398,8 +430,9 @@ Design rules the code enforces:
 
 - **One engine for every channel.** The browser simulator and the real gateway webhook call the
   same engine and services. Only the HTTP adapter differs.
-- **One Stellar account per user.** The funding account only pays to open accounts and fees. The
-  signing policy stops it from sending payments, so it can never act as a shared wallet.
+- **One Stellar account per user.** The funding account only pays to open accounts, pays network fees
+  and lends the reserve for a payment that is waiting for its recipient. The signing policy stops it
+  from sending payments, so it can never act as a shared wallet.
 - **Balances come from Stellar.** The database stores users, history and sessions, never
   balances.
 - **USSD state lives in PostgreSQL**, so any server instance can answer the next screen and a
@@ -418,6 +451,8 @@ Key files:
 |---|---|
 | USSD engine and menus | [src/server/ussd/engine.ts](src/server/ussd/engine.ts), [src/server/ussd/flows/](src/server/ussd/flows/) |
 | Payments | [src/server/payments/payment-service.ts](src/server/payments/payment-service.ts) |
+| Fees paid by Sauki | [src/server/stellar/sponsored-fee.ts](src/server/stellar/sponsored-fee.ts) |
+| Money waiting for a new number | [src/server/payments/waiting-payments.ts](src/server/payments/waiting-payments.ts) |
 | Deposit detection | [src/server/deposits/deposit-monitor.ts](src/server/deposits/deposit-monitor.ts) |
 | Wallet creation and trustlines | [src/server/wallets/provisioning.ts](src/server/wallets/provisioning.ts) |
 | Signing approvals and policy | [src/server/signing/authorization.ts](src/server/signing/authorization.ts), [src/server/signing/policy.ts](src/server/signing/policy.ts) |
@@ -446,6 +481,7 @@ sequenceDiagram
   P->>P: build transaction (fee cap, 60 s time limit)
   P->>S: sign with a single-use approval bound to this transaction hash
   S->>S: check purpose policy and key owner, then sign
+  P->>S: wrap it in a fee-bump paid by the funding account (fee capped)
   P->>DB: store the transaction hash
   P->>H: submit
   H-->>P: confirmed
@@ -459,7 +495,10 @@ What happens when things go wrong:
 |---|---|
 | The same confirmation arrives twice (network retry, double press) | The second request returns the first result. A unique database constraint on (user, idempotency key) allows only one payment, even when both arrive at once |
 | The session drops before the result is shown, and the sender dials again | **Transaction history** shows the real result: OK, Failed (safe to retry) or Pending (wait). If they start another payment instead, Sauki warns them while an earlier payment is still pending, or when the same payment went through in the last 10 minutes |
-| Not enough USDC, or not enough XLM for the fee and reserve | Refused before signing, with "No money was moved." |
+| Not enough USDC or XLM | Refused before signing, with "No money was moved." |
+| Sauki's funding account can't pay the network fee | The payment fails with "No money was moved." The user is never charged instead |
+| The recipient isn't on Sauki (Testnet) | The money waits on Stellar for 7 days. When its owner joins, it moves into their account. If that is cut off halfway, Sauki looks the attempt up by hash before trying again. After 7 days it goes back to the sender |
+| The recipient joins while the sender is still confirming | Refused with "They have just joined Sauki", so the sender can pay their account directly |
 | Recipient is a Sauki user without a USDC trustline | Sauki adds it automatically: the funding account pays the fee, the recipient's own key signs |
 | Recipient is an outside wallet without a USDC trustline | Refused with a clear message |
 | Horizon times out or the result is unknown | The payment stays **pending**, never "successful". The background job checks Stellar by hash. If the transaction's time limit has passed and it isn't on the ledger, it's marked failed: "Payment was not confirmed in time and has been cancelled. No money was moved." |
@@ -478,12 +517,16 @@ Rules the code follows, all covered by tests:
 - **A PIN for every payment.** A correct PIN produces a **single-use proof that expires after 2
   minutes**. Payment signing uses up that proof. A forged, reused or expired proof, or one
   belonging to another user, is refused.
+- **Changing a PIN** needs the current PIN at the moment it is saved, with the same attempt limit,
+  and closes the user's other open sessions. A phone left open at the menu isn't enough.
 - **Single-use signing approvals.** Every signature needs an approval that lasts 60 seconds, can
   be used once, and is **bound to the exact transaction hash**. Hand-made approval objects are
   refused.
 - **An operation policy for each purpose.** Wallet setup approvals may only create an account or
-  add a trustline. Only payment approvals may move money, and they need the PIN proof. The
-  funding account may only create accounts and pay fees.
+  add a trustline. Only approvals to pay, or to set money aside for a new number, may move money out,
+  and both need the PIN proof. An approval to collect waiting money can only add to the wallet. The
+  funding account may only create accounts, pay capped fees on transactions a user has signed, and
+  lend a reserve.
 - **Key ownership.** The signer checks that the key belongs to the user the approval was issued
   for.
 - **Keys never leave the signer.** The rest of the app only sees public keys. The encrypted-key
@@ -522,7 +565,8 @@ limits small enough that a mistake costs little. These rails are built and teste
 | **Google Cloud KMS signer** (later) | One Ed25519 key inside Google Cloud KMS for each wallet, and one for the funding account. Private keys never leave Google. All the checks above still run before KMS is asked to sign | `SIGNER_PROVIDER=gcp-kms` ([setup](docs/GOOGLE-KMS.md)) |
 | **Landing page** | On mainnet it asks for an invite and never links to the locked demo phone | automatic |
 
-**How keys are protected, honestly:** Google Cloud KMS is the target. It keeps every user's key
+**How keys are protected, honestly:** Sauki is custodial: it holds each user's key, because a basic
+phone can't. Google Cloud KMS is the target. It keeps every user's key
 inside Google and costs about $0.06 per key per month
 ([pricing](https://cloud.google.com/kms/pricing)), but opening a Google Cloud billing account
 from Nigeria asked for a $30 prepayment. So the beta starts with the **server-encrypted
@@ -540,7 +584,8 @@ Sauki. Share your phone number only in a private message, and never send anyone 
    a shared code that already runs on MTN, Airtel, Glo and 9mobile for ₦53,750 a month plus VAT,
    and asks for a certificate of incorporation
    ([its Nigeria page](https://help.africastalking.com/en/articles/2298228-how-do-i-get-a-ussd-code-in-nigeria)). Until
-   then only the team uses mainnet, through the demo phone locked by `SIMULATOR_ACCESS_KEY`.
+   then invited users reach mainnet through a [private link](#closed-beta-on-mainnet) to the locked
+   demo phone.
 2. Later, before any public launch: Google Cloud KMS ([steps](docs/GOOGLE-KMS.md)).
 3. Alerts for failed payments and a low funding balance.
 4. A legal check. Nigeria's SEC published draft digital-asset rules in August 2026. A team-only
@@ -551,7 +596,7 @@ Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 ## Code quality and tests
 
 - **Strict TypeScript** throughout; ESLint clean; settings validated with zod at startup.
-- **200 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
+- **229 automated tests** that run in seconds with no network. An in-process PostgreSQL (PGlite)
   runs the real migrations, and an in-memory Stellar ledger checks signatures, reserves,
   trustlines and fees.
 - **Opt-in live tests** against real Stellar Testnet (`npm run test:testnet`) and real Google
@@ -559,14 +604,16 @@ Full checklist: [docs/CLOSED-BETA.md](docs/CLOSED-BETA.md).
 
 | Test file | Tests | Covers |
 |---|---|---|
-| [tests/ussd-engine.test.ts](tests/ussd-engine.test.ts) | 36 | Every menu, the "could pay twice" warnings, back and cancel, session expiry, the closed-beta refusal, the 182-character limit on every screen |
+| [tests/ussd-engine.test.ts](tests/ussd-engine.test.ts) | 42 | Every menu, changing a PIN (weak, repeated, wrong and locked out), the "could pay twice" warnings, back and cancel, session expiry, the closed-beta refusal, the 182-character limit on every screen |
 | [tests/pin.test.ts](tests/pin.test.ts) | 25 | PIN rules, Argon2id, lockouts, parallel wrong guesses |
-| [tests/payments.test.ts](tests/payments.test.ts) | 20 | Phone and address payments, duplicates (including parallel ones), balances, trustline repair, network failures, pending → settled, expiry, beta limits, deposits, the full demo story |
-| [tests/signing.test.ts](tests/signing.test.ts) | 20 | Approvals, replay, wrong transaction, forged PIN proofs, purpose policy, key ownership, Testnet and mainnet keys kept apart |
+| [tests/waiting-payments.test.ts](tests/waiting-payments.test.ts) | 16 | Money sent to a number that isn't on Sauki: waiting, collected on joining, returned after 7 days, cut-off and repeated claims, and what the keys refuse to sign |
+| [tests/payments.test.ts](tests/payments.test.ts) | 22 | Phone and address payments, fees charged to Sauki and never the user, duplicates (including parallel ones), balances, trustline repair, network failures, pending → settled, expiry, beta limits, deposits, the full demo story |
+| [tests/signing.test.ts](tests/signing.test.ts) | 22 | Approvals, replay, wrong transaction, forged PIN proofs, purpose policy, key ownership, Testnet and mainnet keys kept apart |
 | [tests/env.test.ts](tests/env.test.ts) | 20 | Settings validation, secrets never echoed, every mainnet refusal and closed-beta rule |
 | [tests/phone.test.ts](tests/phone.test.ts) | 15 | Nigerian number formats; other countries refused |
 | [tests/registration.test.ts](tests/registration.test.ts) | 14 | Registration, duplicates, slow wallet creation, the invite list |
 | [tests/sessions-auth.test.ts](tests/sessions-auth.test.ts) | 13 | Sessions, login, nothing secret stored in a session |
+| [tests/gateway-results.test.ts](tests/gateway-results.test.ts) | 3 | How Stellar's answers are read when Sauki pays the fee: the user's own reason, an empty funding account, addresses that need a memo |
 | [tests/gateway-route.test.ts](tests/gateway-route.test.ts) | 2 | The gateway webhook refuses callers without the secret, unknown providers and incomplete requests |
 | [tests/demo-phone-access.test.ts](tests/demo-phone-access.test.ts) | 5 | A beta user's private link opens the phone for their number only, and ends when they leave the invite list |
 | [tests/shared-secret.test.ts](tests/shared-secret.test.ts) | 2 | Gateway secret and demo access key accept only the exact value |
@@ -607,7 +654,7 @@ src/
     api/health/             Database and Horizon status
   server/                   All business logic (never sent to the browser)
     ussd/                   Engine, menus (onboarding, main, send), text limits, adapters
-    payments/               PaymentService, beta limits, outcomes
+    payments/               PaymentService, money waiting for new numbers, beta limits, outcomes
     deposits/               Deposit monitor (Horizon payments feed)
     wallets/                Wallet creation and USDC trustlines
     signing/                Approvals, policy, encrypted-key signers, Google Cloud KMS signer
@@ -618,7 +665,7 @@ src/
     config/                 Validated settings and mainnet refusals
     db/                     Drizzle schema and database client
     audit/                  Audit log
-    jobs.ts                 Background job (deposits, pending payments, old sessions)
+    jobs.ts                 Background job (deposits, pending and waiting payments, old sessions)
 drizzle/                    SQL migrations
 scripts/                    ussd (terminal phone), setup:dev, setup:mainnet, check:mainnet, db:migrate, demo:reset, kms:address
 tests/                      Unit and database tests, plus opt-in live tests

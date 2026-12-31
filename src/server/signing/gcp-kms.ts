@@ -1,10 +1,10 @@
 import { createPublicKey, randomUUID } from "node:crypto";
-import { Keypair, StrKey, type Transaction } from "@stellar/stellar-sdk";
+import { Keypair, StrKey, type FeeBumpTransaction, type Transaction } from "@stellar/stellar-sdk";
 import { and, eq } from "drizzle-orm";
 import { kmsSignerKeys, wallets } from "@/server/db/schema";
 import type { AppDatabase } from "@/server/db/types";
 import { AuthorizationLedger } from "@/server/signing/authorization";
-import { assertPlatformOperationsAllowed, assertUserOperationsAllowed } from "@/server/signing/policy";
+import { assertFeeBumpAllowed, assertPlatformOperationsAllowed, assertUserOperationsAllowed } from "@/server/signing/policy";
 import { SigningError, type PlatformSigner, type SigningAuthorization, type WalletSigner } from "@/server/signing/types";
 
 /**
@@ -45,7 +45,12 @@ export function stellarAddressFromPem(pem: string): string {
  * Signs `tx` with a KMS key and attaches the signature only after checking it really is a
  * valid signature by `publicKey` over this transaction's hash.
  */
-async function signWithKms(kms: KmsApi, keyVersionName: string, publicKey: string, tx: Transaction): Promise<void> {
+async function signWithKms(
+  kms: KmsApi,
+  keyVersionName: string,
+  publicKey: string,
+  tx: Transaction | FeeBumpTransaction,
+): Promise<void> {
   const hash = Buffer.from(tx.hash());
   const signature = await kms.sign(keyVersionName, hash);
   if (signature.length !== 64 || !Keypair.fromPublicKey(publicKey).verify(hash, signature)) {
@@ -128,6 +133,15 @@ export class GcpKmsPlatformSigner implements PlatformSigner {
 
   async sign(tx: Transaction): Promise<void> {
     assertPlatformOperationsAllowed(tx, this.publicKey);
+    await this.signVerified(tx);
+  }
+
+  async signFeeBump(tx: FeeBumpTransaction): Promise<void> {
+    assertFeeBumpAllowed(tx, this.publicKey);
+    await this.signVerified(tx);
+  }
+
+  private async signVerified(tx: Transaction | FeeBumpTransaction): Promise<void> {
     this.verified ??= this.kms.getPublicKeyPem(this.keyVersionName).then((pem) => {
       if (stellarAddressFromPem(pem) !== this.publicKey) {
         throw new SigningError("unsafe_configuration", "The KMS platform key is not PLATFORM_PUBLIC_KEY");

@@ -5,6 +5,7 @@ import type { BalanceReader } from "@/server/balances/balance-service";
 import type { UssdSession } from "@/server/db/schema";
 import type { HistoryReader } from "@/server/history/history-service";
 import type { PaymentsPort } from "@/server/payments/port";
+import type { WaitingPayments } from "@/server/payments/waiting-payments";
 import type { SupportedCountry } from "@/server/phone/countries";
 import type { StellarNetwork } from "@/server/stellar/network";
 import type { RegistrationService } from "@/server/users/registration";
@@ -29,7 +30,7 @@ export interface UssdResponse {
 
 export interface EngineDeps {
   readonly sessions: SessionService;
-  readonly auth: Pick<AuthService, "login" | "verifyTransactionPin">;
+  readonly auth: Pick<AuthService, "login" | "verifyTransactionPin" | "changePin">;
   readonly registration: Pick<RegistrationService, "register" | "ensureWallet">;
   readonly pins: Pick<PinService, "createPinHash" | "confirmsHash">;
   readonly users: UserRepository;
@@ -38,6 +39,8 @@ export interface EngineDeps {
   readonly payments: PaymentsPort;
   /** Closed-beta registration gate. Absent means open registration. */
   readonly access?: { canRegister(e164: string): boolean };
+  /** Money sent to numbers that haven't joined yet. Absent means that is turned off. */
+  readonly waiting?: Pick<WaitingPayments, "summaryFor" | "claimFor">;
   /** Optional: pulls new deposits for a user before history is shown. */
   readonly deposits?: { syncUser(userId: string): Promise<unknown> };
   readonly pinPolicy: { readonly minLength: number; readonly maxLength: number };

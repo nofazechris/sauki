@@ -91,6 +91,7 @@ describe("payments and deposits", () => {
       db,
       gateway,
       walletSigner: signer,
+      platformSigner: new EnvPlatformSigner(platform.secret()),
       balances,
       trustlines: provisioning,
       confirmWaitMs: 0,
@@ -112,7 +113,7 @@ describe("payments and deposits", () => {
       const r = await payments.send(await request({ recipient: { kind: "phone", userId: b.id }, amount: "2.5" }));
       expect(r).toMatchObject({ status: "successful", transactionHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
       expect(await xlm(b.pk)).toBe("5.5000000");
-      expect(await xlm(a.pk)).toBe("20.4999900"); // 23 - 2.5 - 0.00001 fee
+      expect(await xlm(a.pk)).toBe("20.5000000"); // 23 - 2.5: the sender pays no fee
       expect(gateway.submitted.at(-1)!.source).toBe(a.pk);
       const [row] = await db.select().from(transactions).where(eq(transactions.transactionType, "send_phone"));
       expect(row).toMatchObject({ status: "successful", recipientUserId: b.id, destinationAddress: b.pk, amount: "2.5000000" });
@@ -126,6 +127,25 @@ describe("payments and deposits", () => {
       expect(await usdc(a.pk)).toBe("37.6600000");
       const [row] = await db.select().from(transactions).where(eq(transactions.transactionType, "send_phone"));
       expect(row!.assetIssuer).toBe(gateway.network.usdc.issuer);
+    });
+
+    it("charges the network fee to Sauki's funding account, even when the sender has no XLM to spare", async () => {
+      const spare = await payments.send(await request({ recipient: { kind: "phone", userId: b.id }, amount: "21.5" }));
+      expect(spare.status).toBe("successful"); // every spendable XLM, with nothing kept back for a fee
+      const before = Number(await xlm(platform.publicKey()));
+      const r = await payments.send(await request({ recipient: { kind: "phone", userId: b.id }, asset: "USDC", amount: "10" }));
+      expect(r.status).toBe("successful");
+      expect(await xlm(a.pk)).toBe("1.5000000");
+      expect(before - Number(await xlm(platform.publicKey()))).toBeCloseTo(0.00002, 7);
+    });
+
+    it("moves nothing and blames the service, not the sender, when the funding account cannot pay the fee", async () => {
+      gateway.addAccount(platform.publicKey(), "0");
+      expect(await payments.send(await request({ recipient: { kind: "phone", userId: b.id }, asset: "USDC", amount: "10" }))).toEqual({
+        status: "failed",
+        reason: "network_unavailable",
+      });
+      expect(await usdc(a.pk)).toBe("50.0000000");
     });
 
     it("sends to an external Stellar address", async () => {
@@ -163,10 +183,10 @@ describe("payments and deposits", () => {
         status: "failed",
         reason: "insufficient_balance",
       });
-      // 23 XLM total, 1.5 reserved: 21.5 spendable, and the fee must fit too.
-      expect(await payments.send(await request({ recipient: { kind: "phone", userId: b.id }, amount: "21.5" }))).toEqual({
+      // 23 XLM total, 1.5 reserved: 21.5 spendable.
+      expect(await payments.send(await request({ recipient: { kind: "phone", userId: b.id }, amount: "21.5000001" }))).toEqual({
         status: "failed",
-        reason: "insufficient_xlm_reserve",
+        reason: "insufficient_balance",
       });
       expect(await payments.send(await request({ recipient: { kind: "phone", userId: b.id }, amount: "30" }))).toEqual({
         status: "failed",
@@ -254,6 +274,7 @@ describe("payments and deposits", () => {
         db,
         gateway,
         walletSigner: signer,
+        platformSigner: new EnvPlatformSigner(platform.secret()),
         balances,
         trustlines: provisioning,
         limits,

@@ -1,4 +1,12 @@
-import { Horizon, NetworkError, NotFoundError, type Transaction, type TransactionSource } from "@stellar/stellar-sdk";
+import {
+  AccountRequiresMemoError,
+  Horizon,
+  NetworkError,
+  NotFoundError,
+  FeeBumpTransaction,
+  type Transaction,
+  type TransactionSource,
+} from "@stellar/stellar-sdk";
 import { transactionHashHex, type StellarNetworkConfig } from "@/server/stellar/network";
 import { classifyResultCodes, StellarError } from "@/server/stellar/errors";
 
@@ -56,7 +64,7 @@ export interface StellarGateway {
   loadAccount(publicKey: string): Promise<TransactionSource>;
   /** Snapshot of on-chain state, or null when the account does not exist. */
   getAccount(publicKey: string): Promise<AccountSnapshot | null>;
-  submitTransaction(tx: Transaction): Promise<SubmitResult>;
+  submitTransaction(tx: Transaction | FeeBumpTransaction): Promise<SubmitResult>;
   getTransaction(hash: string): Promise<TransactionLookup>;
   /**
    * Incoming payments to `publicKey` after `cursor` (oldest first). Horizon only lists
@@ -102,7 +110,7 @@ export class HorizonGateway implements StellarGateway {
     }
   }
 
-  async submitTransaction(tx: Transaction): Promise<SubmitResult> {
+  async submitTransaction(tx: Transaction | FeeBumpTransaction): Promise<SubmitResult> {
     const hash = transactionHashHex(tx);
     try {
       const res = await this.server.submitTransaction(tx, { skipMemoRequiredCheck: false });
@@ -110,12 +118,23 @@ export class HorizonGateway implements StellarGateway {
         ? { status: "successful", hash, ledger: res.ledger }
         : { status: "failed", hash, error: new StellarError("unknown", "Transaction was not successful") };
     } catch (err) {
+      // The SDK checks this before sending (SEP-29), so nothing was submitted.
+      if (err instanceof AccountRequiresMemoError) {
+        return { status: "failed", hash, error: new StellarError("memo_required", "The recipient needs a memo") };
+      }
       if (err instanceof NetworkError) {
         const status = err.response?.status;
         const data = err.response?.data;
         const codes = data && "extras" in data ? data.extras?.result_codes : undefined;
         if (status === 400 && codes) {
-          const normalised = { transaction: codes.transaction, operations: codes.operations };
+          // For a fee-bump, the reason sits on the inner transaction when that is what failed.
+          const inner = "inner_transaction" in codes ? (codes.inner_transaction as string | undefined) : undefined;
+          // The fee-bump itself was refused: the funding account ran dry, not the user's wallet.
+          if (!inner && tx instanceof FeeBumpTransaction && codes.transaction === "tx_insufficient_balance") {
+            console.error("[stellar] the funding account cannot pay network fees: top it up");
+            return { status: "failed", hash, error: new StellarError("network_unavailable", "Fee payer has no funds", { transaction: codes.transaction }) };
+          }
+          const normalised = { transaction: inner ?? codes.transaction, operations: codes.operations };
           return {
             status: "failed",
             hash,

@@ -29,11 +29,14 @@ export type AuditEventType =
   | "auth.login"
   | "auth.pin_failed"
   | "auth.locked"
+  | "auth.pin_changed"
   | "payment.sent"
   | "payment.failed"
   | "payment.pending"
   | "wallet.trustline_added"
-  | "deposit.received";
+  | "deposit.received"
+  | "waiting_payment.claimed"
+  | "waiting_payment.returned";
 
 export async function recordAuditEvent(
   db: AppDatabase,

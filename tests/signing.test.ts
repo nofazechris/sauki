@@ -254,6 +254,43 @@ describe("EnvPlatformSigner", () => {
     const pay = buildTx(kp.publicKey(), [Operation.payment({ destination: user, asset: Asset.native(), amount: "100" })]);
     await expect(signer.sign(pay)).rejects.toMatchObject({ code: "policy_violation" });
   });
+
+  describe("paying a user's network fee", () => {
+    const platform = Keypair.random();
+    const user = Keypair.random();
+    const signer = new EnvPlatformSigner(platform.secret());
+    const payment = (from: string, source?: string) =>
+      buildTx(from, [Operation.payment({ destination: Keypair.random().publicKey(), asset: USDC, amount: "5", source })]);
+    const bump = (inner: Transaction, fee = "50000", payer = platform.publicKey()) =>
+      TransactionBuilder.buildFeeBumpTransaction(payer, fee, inner, Networks.TESTNET);
+
+    it("signs a fee-bump around a transaction the user has signed", async () => {
+      const inner = payment(user.publicKey());
+      inner.sign(user);
+      const b = bump(inner);
+      await signer.signFeeBump(b);
+      expect(b.signatures.some((s) => platform.verify(Buffer.from(b.hash()), Buffer.from(s.signature.value)))).toBe(true);
+    });
+
+    it("refuses unsigned transactions, its own money, another payer and a fee above the cap", async () => {
+      const refused = async (b: ReturnType<typeof bump>) =>
+        expect(signer.signFeeBump(b)).rejects.toMatchObject({ code: "policy_violation" });
+      await refused(bump(payment(user.publicKey()))); // nobody signed it
+
+      const own = payment(platform.publicKey());
+      own.sign(platform);
+      await refused(bump(own)); // spends from the funding account
+
+      const sneaky = payment(user.publicKey(), platform.publicKey());
+      sneaky.sign(user);
+      await refused(bump(sneaky)); // a user's transaction that moves the funding account's money
+
+      const fine = payment(user.publicKey());
+      fine.sign(user);
+      await refused(bump(fine, "50001"));
+      await refused(bump(fine, "50000", user.publicKey()));
+    });
+  });
 });
 
 describe("ServerEncryptedSigner (mainnet closed beta without KMS)", () => {

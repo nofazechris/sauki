@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import type { PaymentService } from "@/server/payments/payment-service";
+import type { WaitingPayments } from "@/server/payments/waiting-payments";
 import type { SessionService } from "@/server/auth/sessions";
 
 /*
@@ -25,11 +26,13 @@ export function keepAlive(work: Promise<unknown>): void {
 export function settleAfterResponse(s: {
   payments: Pick<PaymentService, "reconcilePending">;
   sessions: Pick<SessionService, "purgeExpired">;
+  waiting?: Pick<WaitingPayments, "settleDue"> | undefined;
 }): void {
   if (!process.env.VERCEL) return;
   after(async () => {
     try {
       await s.payments.reconcilePending();
+      await s.waiting?.settleDue();
       await s.sessions.purgeExpired();
     } catch (err) {
       console.warn(`[after] settling failed: ${err instanceof Error ? err.name : "error"}`);

@@ -33,6 +33,7 @@ export const provisioningStatus = pgEnum("provisioning_status", ["pending", "act
 export const stellarNetwork = pgEnum("stellar_network", ["testnet", "public"]);
 export const transactionType = pgEnum("transaction_type", ["send_phone", "send_external", "deposit"]);
 export const transactionStatus = pgEnum("transaction_status", ["pending", "successful", "failed"]);
+export const waitingStatus = pgEnum("waiting_payment_status", ["waiting", "claimed", "returned"]);
 
 export const users = pgTable(
   "users",
@@ -117,6 +118,41 @@ export const transactions = pgTable(
       sql`(${t.assetCode} = 'XLM' AND ${t.assetIssuer} IS NULL) OR (${t.assetCode} <> 'XLM' AND ${t.assetIssuer} IS NOT NULL)`,
     ),
   ],
+);
+
+/**
+ * The Stellar address set aside for a phone number that isn't on Sauki yet, so money can be sent
+ * to it on the ledger before its owner joins. Registration then gives them this same address.
+ */
+export const reservedWallets = pgTable("reserved_wallets", {
+  /** E.164 */
+  phoneNumber: text("phone_number").primaryKey(),
+  stellarPublicKey: text("stellar_public_key").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Payments sent to a number that wasn't on Sauki: held by Stellar as a claimable balance until
+ * the owner joins, or until `expires_at`, after which only the sender can take it back.
+ * Sender, asset and amount are on the transaction.
+ */
+export const waitingPayments = pgTable(
+  "waiting_payments",
+  {
+    transactionId: uuid("transaction_id")
+      .primaryKey()
+      .references(() => transactions.id, { onDelete: "restrict" }),
+    recipientPhone: text("recipient_phone").notNull(),
+    /** Stellar claimable balance id. */
+    balanceId: text("balance_id").notNull().unique(),
+    status: waitingStatus("status").notNull().default("waiting"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Claim or return in progress: its hash, stored before it is submitted, and what it will become. */
+    settleHash: text("settle_hash"),
+    settleAs: waitingStatus("settle_as"),
+    ...timestamps,
+  },
+  (t) => [index("waiting_payments_phone_idx").on(t.recipientPhone, t.status), index("waiting_payments_expires_idx").on(t.status, t.expiresAt)],
 );
 
 export const ussdSessions = pgTable(

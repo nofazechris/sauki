@@ -41,7 +41,7 @@ function story(code: string): Frame[] {
     ...typing("10", amount),
     { screen: amount("10"), ms: 500 },
     ...choose(
-      { lines: ["Confirm payment", "Send 10.00 USDC", "To +234 *** *** 9876", "Network fee:", "0.00001 XLM (max 0.005)", "1. Confirm", "2. Cancel"], selected: 5 },
+      { lines: ["Confirm payment", "Send 10.00 USDC", "To +234 *** *** 9876", "Network fee:", "free, paid by Sauki", "1. Confirm", "2. Cancel"], selected: 5 },
       "1",
     ),
     { screen: pin(""), ms: 400 },

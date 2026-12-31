@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { StrKey } from "@stellar/stellar-sdk";
 import { toStroops } from "@/server/balances/balance-service";
 import type { PaymentFailure, PaymentOutcome, PaymentRecipient } from "@/server/payments/port";
+import { HOLD_DAYS, MAX_WAITING_PER_SENDER } from "@/server/payments/waiting-payments";
 import { maskPhoneNumber, normalizePhoneNumber } from "@/server/phone/normalize";
 import type { SupportedAssetCode } from "@/server/stellar/network";
 import { activeWallet, attemptsNotice, end, goto, lockedMessage, menu, MSG } from "@/server/ussd/flows/common";
@@ -17,26 +18,28 @@ import type { FlowContext, StateHandler, Step } from "@/server/ussd/types";
 export const NOT_REGISTERED =
   "This phone number is not registered. The recipient must create an account before you can send money.";
 const AMOUNT_RE = /^\d{1,12}(\.\d{1,7})?$/;
-/** Base network fee for a one-operation transaction (100 stroops). */
-/** Usual fee, then the cap (MAX_FEE_PER_OPERATION). */
-const FEE_TEXT = "0.00001 XLM (max 0.005)";
+/** The funding account pays it: see stellar/sponsored-fee.ts. */
+const FEE_TEXT = "free, paid by Sauki";
 
 const FAILURE_TEXT: Record<PaymentFailure, string> = {
   insufficient_balance: "Payment failed: insufficient balance. No money was moved.",
-  insufficient_xlm_reserve: "Payment failed: not enough XLM left for network fees and reserve. No money was moved.",
+  insufficient_xlm_reserve: "Payment failed: not enough XLM left for the network reserve. No money was moved.",
   recipient_no_trustline: "Payment failed: the recipient's wallet cannot receive USDC yet. No money was moved.",
   recipient_not_found: "Payment failed: the recipient's Stellar account does not exist. No money was moved.",
   sender_wallet_not_ready: MSG.walletPending,
   network_unavailable: "The Stellar network is unavailable. No money was moved. Please try again later.",
   expired: "Payment was not confirmed in time and has been cancelled. No money was moved.",
   limit_exceeded: "Payment failed: above the beta limit for your account. No money was moved.",
+  memo_required: "Payment failed: this address needs a memo, which Sauki cannot send yet. No money was moved.",
+  recipient_just_joined: "They have just joined Sauki. No money was moved. Please send again.",
+  too_many_waiting: `You already have ${MAX_WAITING_PER_SENDER} payments waiting for people to join. No money was moved.`,
   rejected: "Payment failed. No money was moved.",
 };
 
 function recipientLabel(ctx: FlowContext): string {
-  return ctx.data.rcptKind === "phone"
-    ? maskPhoneNumber(String(ctx.data.rcptPhone))
-    : shortAddress(String(ctx.data.rcptAddress));
+  return ctx.data.rcptKind === "address"
+    ? shortAddress(String(ctx.data.rcptAddress))
+    : maskPhoneNumber(String(ctx.data.rcptPhone));
 }
 
 async function requireWallet(ctx: FlowContext, next: Step): Promise<Step> {
@@ -45,7 +48,9 @@ async function requireWallet(ctx: FlowContext, next: Step): Promise<Step> {
 
 function recipientOf(ctx: FlowContext): PaymentRecipient {
   const d = ctx.data;
-  return d.rcptKind === "phone" ? { kind: "phone", userId: String(d.rcptUserId) } : { kind: "address", address: String(d.rcptAddress) };
+  if (d.rcptKind === "phone") return { kind: "phone", userId: String(d.rcptUserId) };
+  if (d.rcptKind === "new_number") return { kind: "new_number", phone: String(d.rcptPhone) };
+  return { kind: "address", address: String(d.rcptAddress) };
 }
 
 async function availableOf(ctx: FlowContext, asset: SupportedAssetCode): Promise<string | null> {
@@ -60,9 +65,12 @@ async function availableOf(ctx: FlowContext, asset: SupportedAssetCode): Promise
   }
 }
 
-export function outcomeText(outcome: PaymentOutcome, summary: string): string {
+export function outcomeText(outcome: PaymentOutcome, summary: string, waiting = false): string {
   switch (outcome.status) {
     case "successful":
+      if (waiting) {
+        return lines("Sent. The money is waiting.", summary, `Ask them to join within ${HOLD_DAYS} days.`, `Ref: ${outcome.transactionHash}`);
+      }
       return lines("Payment successful.", summary, `Ref: ${outcome.transactionHash}`);
     case "pending":
       return lines(
@@ -103,7 +111,10 @@ export const sendStates: Record<string, StateHandler> = {
       }
       if (phone.e164 === ctx.phone.e164) return goto("SEND_PHONE", { notice: "You cannot send money to yourself." });
       const recipient = await ctx.deps.users.findByPhone(phone.e164);
-      if (!recipient) return end(NOT_REGISTERED);
+      if (!recipient) {
+        if (!ctx.deps.waiting) return end(NOT_REGISTERED);
+        return goto("SEND_NEW_CONFIRM", { data: { rcptKind: "new_number", rcptPhone: phone.e164 } });
+      }
       const wallet = await ctx.deps.users.findWallet(recipient.id);
       if (!wallet || wallet.provisioningStatus !== "active") {
         return end("The recipient's wallet is still being set up. Please try again later.");
@@ -117,9 +128,22 @@ export const sendStates: Record<string, StateHandler> = {
     { label: "No", select: () => goto("SEND_PHONE", { clear: true }) },
   ]),
 
+  SEND_NEW_CONFIRM: menu(
+    "required",
+    (ctx) =>
+      lines(
+        `${maskPhoneNumber(String(ctx.data.rcptPhone))} is not on Sauki yet.`,
+        `Your money waits ${HOLD_DAYS} days for them to join, then comes back to you.`,
+      ),
+    [
+      { label: "Continue", select: () => goto("SEND_ASSET") },
+      { label: "Cancel", select: () => goto("SEND_PHONE", { clear: true }) },
+    ],
+  ),
+
   SEND_ADDRESS: {
     auth: "required",
-    prompt: () => lines("Enter the recipient's Stellar address (starts with G):", "0. Back"),
+    prompt: () => lines("Enter the recipient's Stellar address (starts with G).", "Not for exchanges: they need a memo.", "0. Back"),
     onInput: async (ctx, input) => {
       if (input === "0") return goto("SEND_MENU", { clear: true });
       const address = input.replace(/\s+/g, "").toUpperCase();
@@ -229,7 +253,8 @@ export const sendStates: Record<string, StateHandler> = {
         idempotencyKey: String(d.idemKey),
         pinVerification: pin.proof,
       });
-      return end(outcomeText(outcome, `${formatAmount(String(d.amount))} ${String(d.asset)} to ${recipientLabel(ctx)}`));
+      const summary = `${formatAmount(String(d.amount))} ${String(d.asset)} to ${recipientLabel(ctx)}`;
+      return end(outcomeText(outcome, summary, d.rcptKind === "new_number"));
     },
   },
 };

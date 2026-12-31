@@ -19,6 +19,8 @@ export type TransactionPinResult =
   | { readonly ok: true; readonly proof: PinVerification }
   | Exclude<LoginResult, { ok: true }>;
 
+export type ChangePinResult = { readonly ok: true } | { readonly ok: false; readonly reason: "same_pin" } | Exclude<LoginResult, { ok: true }>;
+
 /**
  * Login and transaction PIN checks (PRD §6.3, §13). The phone number always comes from the
  * USSD session (i.e. the gateway), never from user input, so possessing a number alone is
@@ -53,6 +55,20 @@ export class AuthService {
     if (!session.userId) return { ok: false, reason: "session_expired" };
     const check = await this.pins.verifyUserPin(session.userId, pin);
     return check.ok ? { ok: true, proof: check.proof } : failure(check);
+  }
+
+  /**
+   * Last step of "Change PIN": the current PIN is checked, with the usual attempt limits, at the
+   * moment the new one is saved. Any other open session of this user is closed.
+   */
+  async changePin(session: UssdSession, currentPin: string, newPinHash: string): Promise<ChangePinResult> {
+    if (!session.userId) return { ok: false, reason: "session_expired" };
+    const check = await this.pins.verifyUserPin(session.userId, currentPin);
+    if (!check.ok) return failure(check);
+    if (await this.pins.confirmsHash(newPinHash, currentPin)) return { ok: false, reason: "same_pin" };
+    await this.pins.changePin(session.userId, check.proof, newPinHash);
+    await this.sessions.endOthers(session);
+    return { ok: true };
   }
 }
 

@@ -14,6 +14,7 @@ import { HistoryService } from "@/server/history/history-service";
 import { DepositMonitor } from "@/server/deposits/deposit-monitor";
 import { AccessPolicy } from "@/server/beta/access";
 import { PaymentService } from "@/server/payments/payment-service";
+import { WaitingPayments } from "@/server/payments/waiting-payments";
 import { UssdEngine } from "@/server/ussd/engine";
 import { keepAlive } from "@/server/after-response";
 
@@ -37,6 +38,9 @@ async function build() {
     startingBalanceXlm: config.wallet.startingBalanceXlm,
   });
   const access = new AccessPolicy(config.access);
+  const waiting = config.sendToNewNumbers
+    ? new WaitingPayments({ db, gateway, walletSigner: signers.wallet, platformSigner: signers.platform })
+    : undefined;
   const registration = new RegistrationService({
     db,
     pins,
@@ -45,6 +49,7 @@ async function build() {
     access,
     walletWaitMs: config.ussd.walletWaitMs,
     keepAlive,
+    ...(waiting && { onWalletReady: (userId: string) => waiting.claimFor(userId) }),
   });
   const auth = new AuthService(db, users, pins, sessions);
   const balances = new BalanceService(gateway);
@@ -53,8 +58,10 @@ async function build() {
     db,
     gateway,
     walletSigner: signers.wallet,
+    platformSigner: signers.platform,
     balances,
     trustlines: provisioning,
+    ...(waiting && { waiting }),
     limits: config.limits,
   });
   const deposits = new DepositMonitor({ db, gateway, platformPublicKey: signers.platform.publicKey });
@@ -69,12 +76,14 @@ async function build() {
     payments,
     deposits,
     access,
+    ...(waiting && { waiting }),
     pinPolicy: config.pin,
     network: config.stellar.network,
   });
   return {
     config,
     engine,
+    waiting,
     payments,
     deposits,
     balances,

@@ -261,6 +261,8 @@ export interface AppConfig {
   readonly jobs: { readonly pollSeconds: number };
   readonly access: AccessConfig;
   readonly limits: PaymentLimits;
+  /** Sending to numbers that aren't on Sauki yet. Testnet only for now, and only when anyone can join. */
+  readonly sendToNewNumbers: boolean;
   readonly ussd: {
     readonly sessionTtlSeconds: number;
     readonly walletWaitMs: number;
@@ -342,6 +344,7 @@ export function parseEnv(source: EnvSource): { config: AppConfig; secrets: AppSe
         mode: env.REGISTRATION_ACCESS ?? (mainnet ? "invite_only" : "open"),
         invitedNumbers: [...new Set(invitedNumbers)],
       },
+      sendToNewNumbers: !mainnet && (env.REGISTRATION_ACCESS ?? "open") === "open",
       limits: {
         USDC: { perPayment: limit("LIMIT_USDC_PER_PAYMENT"), daily: limit("LIMIT_USDC_DAILY") },
         XLM: { perPayment: limit("LIMIT_XLM_PER_PAYMENT"), daily: limit("LIMIT_XLM_DAILY") },

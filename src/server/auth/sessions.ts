@@ -1,4 +1,4 @@
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, lt, ne } from "drizzle-orm";
 import { isPinHash } from "@/server/auth/pin-hash";
 import { consumePinVerification, type PinVerification } from "@/server/auth/pin-proof";
 import { users, ussdSessions, type UssdSession } from "@/server/db/schema";
@@ -112,6 +112,12 @@ export class SessionService {
 
   async end(session: UssdSession): Promise<void> {
     await this.db.delete(ussdSessions).where(eq(ussdSessions.id, session.id));
+  }
+
+  /** Closes every other session the same user is logged in to, e.g. after a PIN change. */
+  async endOthers(session: UssdSession): Promise<void> {
+    if (!session.userId) return;
+    await this.db.delete(ussdSessions).where(and(eq(ussdSessions.userId, session.userId), ne(ussdSessions.id, session.id)));
   }
 
   /** Deletes sessions that expired more than `graceSeconds` ago. Returns how many. */

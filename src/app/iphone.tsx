@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Ussd } from "./use-ussd";
+import { asksForPin, type Ussd } from "./use-ussd";
 
 const KEYS: [string, string][] = [
   ["1", ""], ["2", "ABC"], ["3", "DEF"],
@@ -30,7 +30,7 @@ export function Dialler({ serviceCode, ussd, notReady, explorer, footer }: {
   const { screen, busy } = ussd;
   const open = busy || screen !== null || notice !== null;
   const canReply = screen?.type === "CON";
-  const asksPin = canReply && /\bPIN\b/.test(screen.message);
+  const asksPin = canReply && asksForPin(screen.message);
   const asksText = canReply && /Stellar address/.test(screen.message);
   // An iPhone's phone keypad has no dot, so amounts like 0.2 need the decimal one.
   const asksAmount = canReply && /Enter amount of/.test(screen.message);

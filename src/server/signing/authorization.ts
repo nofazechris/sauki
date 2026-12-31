@@ -16,19 +16,20 @@ interface AuthorizationInput {
 
 /**
  * Issued only after the caller has established the right to sign:
- *  - "payment": requires a genuine, unused, fresh `PinVerification` for this user, which
+ *  - "payment"/"hold": requires a genuine, unused, fresh `PinVerification` for this user, which
  *    this call burns. Moving user funds is impossible without a PIN entered moments ago.
  *  - "provisioning"/"trustline": wallet setup for the user's own key; the signer's operation
  *    policy limits these to createAccount/changeTrust, so they can never move funds.
+ *  - "claim": takes money already waiting for the user's own wallet; it can't send any.
  * The authorisation is bound to the exact transaction hash, so it cannot be reused for a
  * different transaction even within its lifetime.
  */
 export function issueSigningAuthorization(
   input: AuthorizationInput &
-    ({ purpose: "payment"; pinVerification: PinVerification } | { purpose: Exclude<SigningPurpose, "payment"> }),
+    ({ purpose: "payment" | "hold"; pinVerification: PinVerification } | { purpose: Exclude<SigningPurpose, "payment" | "hold"> }),
 ): SigningAuthorization {
   const now = input.now ?? Date.now();
-  if (input.purpose === "payment") {
+  if (input.purpose === "payment" || input.purpose === "hold") {
     try {
       consumePinVerification(input.pinVerification, input.userId, now);
     } catch (err) {

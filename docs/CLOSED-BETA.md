@@ -3,7 +3,8 @@
 Goal: a small group of invited Nigerian numbers uses Sauki with real USDC and XLM, with
 limits small enough that a mistake costs little.
 
-Status (2026-12-26): the closed beta is online, with two invited numbers. Its
+Status (2026-12-31): the closed beta is online. Three phone numbers have accounts: two are the
+builder's own, and the third belongs to the first outside user, who came from X and joined on 30 December. Its
 [first real payment](https://stellar.expert/explorer/public/tx/af47b547ef32217d8ae7ab7ea1e57a98dda6dc462d7989cc5ecedcce0c1a4d8c)
 was confirmed on 26 December 2026. What's left is a live USSD short code. Until
 there is one, the browser demo phone can run on mainnet only behind a private access key
@@ -87,10 +88,12 @@ run side by side for a while) before the switch.
    To use it full screen on your own phone, run `npm run phone:link` and point the camera at the code.
    It holds the access key, so never film or share it.
 
-   **Letting a beta user in.** Add their number to `BETA_INVITED_NUMBERS` in Vercel, redeploy, then
-   run `npm run phone:invite`. It checks the number on the live site and copies a message with their
-   private link. That link's key works for their number only. Taking the number off the list and
-   redeploying ends the link. Never give anyone `SIMULATOR_ACCESS_KEY`: it opens every number.
+   **Letting a beta user in.** Run `npm run phone:invite` and type their number. For a new number it
+   copies the full invite list with theirs added: paste it over `BETA_INVITED_NUMBERS` in Vercel and
+   redeploy. When the site accepts the number, it copies a message with their private link. That
+   link's key works for their number only. The list is remembered in `.env.beta-numbers`, which is
+   never committed. To end a link, remove the number from that file and from Vercel, then redeploy.
+   Never give anyone `SIMULATOR_ACCESS_KEY`: it opens every number.
 7. **Monitoring.** Watch for failed payments, a low funding balance and repeated PIN lockouts.
    Audit events are already recorded.
 8. **Legal check.** Holding user funds may fall under SEC and CBN digital-asset rules (see

@@ -6,22 +6,26 @@ import { transactions, wallets, type TransactionRecord, type Wallet } from "@/se
 import type { AppDatabase } from "@/server/db/types";
 import { exceedsLimits, NO_LIMITS, type PaymentLimits } from "@/server/payments/limits";
 import type { PaymentFailure, PaymentOutcome, PaymentRequest, PaymentsPort } from "@/server/payments/port";
-import { issueSigningAuthorization, SigningError, type WalletSigner } from "@/server/signing";
+import { issueSigningAuthorization, SigningError, type PlatformSigner, type WalletSigner } from "@/server/signing";
+import { HOLD_OPERATION_INDEX, MAX_WAITING_PER_SENDER, type WaitingPayments } from "@/server/payments/waiting-payments";
 import type { StellarFailureCode } from "@/server/stellar/errors";
 import type { StellarGateway } from "@/server/stellar/gateway";
-import { MAX_FEE_PER_OPERATION, toStellarAsset, transactionHashHex } from "@/server/stellar/network";
+import { toStellarAsset, transactionHashHex } from "@/server/stellar/network";
+import { SPONSORED_INNER_FEE, sponsorFee } from "@/server/stellar/sponsored-fee";
 import type { WalletProvisioningService } from "@/server/wallets/provisioning";
 
-/** Maximum fee a payment can pay: it has one operation. */
-const MAX_FEE_STROOPS = MAX_FEE_PER_OPERATION;
 const AMOUNT_RE = /^\d{1,12}(\.\d{1,7})?$/;
 
 export interface PaymentServiceDeps {
   readonly db: AppDatabase;
   readonly gateway: StellarGateway;
   readonly walletSigner: WalletSigner;
+  /** Pays every payment's network fee, so users never need XLM to send dollars. */
+  readonly platformSigner: PlatformSigner;
   readonly balances: BalanceReader;
   readonly trustlines: Pick<WalletProvisioningService, "ensureUsdcTrustline">;
+  /** Sending to numbers that aren't on Sauki yet. Absent means it is turned off. */
+  readonly waiting?: Pick<WaitingPayments, "reserveAddress" | "openCount" | "hold" | "record">;
   /** Closed-beta send limits. Absent means no limits. */
   readonly limits?: PaymentLimits;
   /** Seconds the transaction stays valid. After this it can never be applied. */
@@ -39,6 +43,7 @@ const FAILURE_FROM_STELLAR: Partial<Record<StellarFailureCode, PaymentFailure>> 
   destination_no_trustline: "recipient_no_trustline",
   destination_missing: "recipient_not_found",
   network_unavailable: "network_unavailable",
+  memo_required: "memo_required",
 };
 
 /**
@@ -47,10 +52,11 @@ const FAILURE_FROM_STELLAR: Partial<Record<StellarFailureCode, PaymentFailure>> 
  *  1. Idempotency: the (sender, key) pair is reserved in the database before anything is
  *     signed, so a repeated request returns the first result instead of paying twice.
  *  2. Server-side validation: recipient, asset (code + issuer), amount, live balances,
- *     reserve and fee, recipient account and USDC trustline.
+ *     reserve, recipient account and USDC trustline.
  *  3. Signing needs the fresh PIN proof, which `issueSigningAuthorization` burns.
- *  4. The hash is stored before submission, so an interrupted request can be reconciled.
- *  5. `successful` only after Horizon reports the transaction applied in a ledger.
+ *  4. Sauki's funding account pays the network fee through a fee-bump. It can't change the payment.
+ *  5. The hash is stored before submission, so an interrupted request can be reconciled.
+ *  6. `successful` only after Horizon reports the transaction applied in a ledger.
  */
 export class PaymentService implements PaymentsPort {
   constructor(private readonly deps: PaymentServiceDeps) {}
@@ -80,6 +86,14 @@ export class PaymentService implements PaymentsPort {
       if (!w) return { status: "failed", reason: "recipient_not_found" };
       destination = w.stellarPublicKey;
       recipientUserId = req.recipient.userId;
+    } else if (req.recipient.kind === "new_number") {
+      if (!this.deps.waiting) return { status: "failed", reason: "recipient_not_found" };
+      const reserved = await this.deps.waiting.reserveAddress(req.recipient.phone);
+      if (!reserved) return { status: "failed", reason: "recipient_just_joined" };
+      if ((await this.deps.waiting.openCount(req.senderUserId)) >= MAX_WAITING_PER_SENDER) {
+        return { status: "failed", reason: "too_many_waiting" };
+      }
+      destination = reserved;
     } else {
       if (!StrKey.isValidEd25519PublicKey(req.recipient.address)) return { status: "failed", reason: "recipient_not_found" };
       if (req.recipient.address === sender.stellarPublicKey) return { status: "failed", reason: "rejected" };
@@ -97,7 +111,7 @@ export class PaymentService implements PaymentsPort {
       .values({
         userId: req.senderUserId,
         recipientUserId,
-        transactionType: req.recipient.kind === "phone" ? "send_phone" : "send_external",
+        transactionType: req.recipient.kind === "address" ? "send_external" : "send_phone",
         assetCode: req.asset,
         assetIssuer: req.asset === "XLM" ? null : gateway.network.usdc.issuer,
         amount: req.amount,
@@ -127,37 +141,54 @@ export class PaymentService implements PaymentsPort {
     if (precheck) return this.fail(row, precheck);
 
     // ── Build, sign (needs the PIN proof), record hash, submit ───────────────
+    const held =
+      req.recipient.kind === "new_number"
+        ? this.deps.waiting!.hold({ sender: sender.stellarPublicKey, recipient: destination, asset: req.asset, amount: req.amount })
+        : null;
     let tx;
     try {
       const source = await gateway.loadAccount(sender.stellarPublicKey);
-      tx = new TransactionBuilder(source, { fee: MAX_FEE_STROOPS.toString(), networkPassphrase: gateway.network.networkPassphrase })
-        .addOperation(Operation.payment({ destination, asset, amount: req.amount }))
-        .setTimeout(this.deps.txTimeoutSeconds ?? 60)
-        .build();
+      const builder = new TransactionBuilder(source, {
+        fee: SPONSORED_INNER_FEE,
+        networkPassphrase: gateway.network.networkPassphrase,
+      });
+      for (const op of held?.operations ?? [Operation.payment({ destination, asset, amount: req.amount })]) builder.addOperation(op);
+      tx = builder.setTimeout(this.deps.txTimeoutSeconds ?? 60).build();
     } catch {
       return this.fail(row, "network_unavailable");
     }
 
+    let sponsored;
     try {
       await this.deps.walletSigner.sign(
         tx,
         issueSigningAuthorization({
-          purpose: "payment",
+          purpose: held ? "hold" : "payment",
           publicKey: sender.stellarPublicKey,
           userId: req.senderUserId,
           transaction: tx,
           pinVerification: req.pinVerification,
         }),
       );
+      if (held && req.recipient.kind === "new_number") {
+        await this.deps.platformSigner.sign(tx); // lends the reserve while the money waits
+        await this.deps.waiting!.record({
+          transactionId: row.id,
+          recipientPhone: req.recipient.phone,
+          balanceId: tx.getClaimableBalanceId(HOLD_OPERATION_INDEX),
+          expiresAt: held.expiresAt,
+        });
+      }
+      sponsored = await sponsorFee(this.deps.platformSigner, tx);
     } catch (err) {
       if (err instanceof SigningError) return this.fail(row, "rejected");
       throw err;
     }
 
-    const hash = transactionHashHex(tx);
+    const hash = transactionHashHex(sponsored);
     await db.update(transactions).set({ stellarTransactionHash: hash, submittedAt: this.now() }).where(eq(transactions.id, row.id));
 
-    const result = await gateway.submitTransaction(tx);
+    const result = await gateway.submitTransaction(sponsored);
     if (result.status === "successful") return this.succeed(row, hash);
     if (result.status === "failed") return this.fail(row, FAILURE_FROM_STELLAR[result.error.code] ?? "rejected", hash);
 
@@ -219,15 +250,11 @@ export class PaymentService implements PaymentsPort {
     const bal = await balances.getBalances(senderKey);
     if (!bal) return "sender_wallet_not_ready";
     const amount = toStroops(req.amount);
-    const xlmAvailable = toStroops(bal.xlm.available);
-    if (req.asset === "XLM") {
-      if (amount + MAX_FEE_STROOPS > xlmAvailable) {
-        return amount > xlmAvailable ? "insufficient_balance" : "insufficient_xlm_reserve";
-      }
-    } else {
-      if (!bal.usdc || amount > toStroops(bal.usdc.available)) return "insufficient_balance";
-      if (MAX_FEE_STROOPS > xlmAvailable) return "insufficient_xlm_reserve";
-    }
+    const available = req.asset === "XLM" ? bal.xlm.available : bal.usdc?.available;
+    if (available === undefined || amount > toStroops(available)) return "insufficient_balance";
+
+    // The recipient's account is opened, ready for USDC, when they join.
+    if (req.recipient.kind === "new_number") return null;
 
     const dest = await gateway.getAccount(destination);
     if (!dest) return "recipient_not_found";

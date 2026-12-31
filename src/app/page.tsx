@@ -61,8 +61,8 @@ const STEPS = [
   {
     key: "2",
     title: "Send to a phone number",
-    text: "Enter the number, pick USDC or XLM and the amount. The fee is shown before you confirm.",
-    screen: "Confirm payment\nSend 10.00 USDC\nTo +234 *** *** 9876\nNetwork fee:\n0.00001 XLM (max 0.005)\n1. Confirm\n2. Cancel",
+    text: "Enter the number, pick USDC or XLM and the amount. You check everything before you confirm, and Sauki pays the network fee.",
+    screen: "Confirm payment\nSend 10.00 USDC\nTo +234 *** *** 9876\nNetwork fee:\nfree, paid by Sauki\n1. Confirm\n2. Cancel",
   },
   {
     key: "PIN",
@@ -74,7 +74,7 @@ const STEPS = [
 
 const SECURITY = [
   ["Its own Stellar account", "Every registered number gets an individual on-chain account. No shared pool and no balances kept anywhere but Stellar."],
-  ["PIN on every payment", "PINs are hashed with Argon2id, never stored or logged, and lock the account after repeated wrong tries."],
+  ["PIN on every payment", "PINs are hashed with Argon2id, never stored or logged, and can be changed from the menu. Repeated wrong tries lock the account."],
   ["Keys stay on the server", "Signing keys are encrypted at rest and never reach a phone, a browser or an API response."],
   ["The real USDC", "USDC is matched by code and Circle's issuer, so look-alike tokens are ignored."],
   ["Paid once, even on retries", "Each payment carries a unique key, so a dropped session or a double tap can't send it twice."],
@@ -100,7 +100,7 @@ function questions(code: string, testnet: boolean): [string, string][] {
       "Can I try it without an invite?",
       "Yes, on your own computer. The code is open, and one command starts a copy with free test money and a phone in your browser.",
     ],
-    ["What does a payment cost?", "The Stellar network fee is shown before you confirm, usually 0.00001 XLM and never more than 0.005 XLM. On a real phone, your mobile network may also charge for the USSD session."],
+    ["What does a payment cost?", "Sauki charges nothing and pays the Stellar network fee for you, so you can send dollars without owning any XLM. On a real phone, your mobile network may charge for the USSD session."],
     ["What if the session drops halfway?", "Nothing is sent until you confirm with your PIN, and one payment can't go out twice. If Stellar is slow, Sauki says the payment is pending, never successful."],
     ["Can I change dollars to naira?", "Not yet. Cashing in and out needs licensed partners, and it comes after the closed beta."],
   ];
@@ -174,7 +174,7 @@ export default function Home() {
               </div>
               <p className="wide mt-4 text-[2.6rem] font-black leading-none tracking-tight">10.00 <span className="text-[1.3rem]">USDC</span></p>
               <dl className="mt-5 space-y-2.5 border-t border-dashed border-black/25 pt-4 text-[15px]">
-                {[["To", "+234 *** *** 9876"], ["Fee", "0.00001 XLM"], ["Status", "Confirmed on Stellar"]].map(([k, v]) => (
+                {[["To", "+234 *** *** 9876"], ["Fee", "Free, paid by Sauki"], ["Status", "Confirmed on Stellar"]].map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4">
                     <dt className="text-black/60">{k}</dt>
                     <dd className="font-semibold">{v}</dd>

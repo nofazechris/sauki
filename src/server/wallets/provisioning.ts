@@ -1,7 +1,7 @@
 import { Operation, TransactionBuilder, type Transaction } from "@stellar/stellar-sdk";
 import { and, eq } from "drizzle-orm";
 import { recordAuditEvent } from "@/server/audit/audit";
-import { users, wallets, type Wallet } from "@/server/db/schema";
+import { reservedWallets, users, wallets, type Wallet } from "@/server/db/schema";
 import type { AppDatabase } from "@/server/db/types";
 import { issueSigningAuthorization } from "@/server/signing/authorization";
 import type { PlatformSigner, WalletSigner } from "@/server/signing/types";
@@ -140,7 +140,14 @@ export class WalletProvisioningService {
     const existing = await db.select().from(wallets).where(eq(wallets.userId, userId)).limit(1);
     if (existing[0]) return existing[0];
 
-    const publicKey = await walletSigner.createKey();
+    // Someone may already have sent this number money: then its address was set aside.
+    const [reserved] = await db
+      .select({ publicKey: reservedWallets.stellarPublicKey })
+      .from(users)
+      .innerJoin(reservedWallets, eq(reservedWallets.phoneNumber, users.phoneNumber))
+      .where(eq(users.id, userId))
+      .limit(1);
+    const publicKey = reserved?.publicKey ?? (await walletSigner.createKey());
     const inserted = await db
       .insert(wallets)
       .values({ userId, stellarPublicKey: publicKey, network: gateway.network.network, provisioningStatus: "pending" })

@@ -13,6 +13,7 @@ export type StellarFailureCode =
   | "fee_too_low"
   | "expired"
   | "bad_auth"
+  | "memo_required"
   | "network_unavailable"
   | "unknown";
 

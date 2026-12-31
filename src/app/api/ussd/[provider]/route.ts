@@ -25,7 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ provide
   const ussdRequest = await adapter.parse(req);
   if (!ussdRequest) return new Response("Bad request", { status: 400 });
 
-  const { engine, payments, sessions } = await getServices();
-  settleAfterResponse({ payments, sessions });
+  const { engine, payments, sessions, waiting } = await getServices();
+  settleAfterResponse({ payments, sessions, waiting });
   return adapter.format(await engine.handle(ussdRequest));
 }

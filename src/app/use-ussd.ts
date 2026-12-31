@@ -5,6 +5,11 @@ import { useEffect, useRef, useState } from "react";
 export type UssdScreen = { type: "CON" | "END"; message: string };
 export type LogEntry = { id: number; input: string; screen: UssdScreen; secret: boolean };
 
+/** True when a screen asks for a PIN, not when a menu merely offers "Change PIN". */
+export function asksForPin(message: string): boolean {
+  return message.split("\n").some((line) => !/^\d+\. /.test(line) && /\bPIN\b/.test(line));
+}
+
 const FAILED = "Connection problem or invalid MMI code.";
 
 /** One phone's side of a USSD session, talking to the same engine as a real gateway. */
@@ -44,7 +49,7 @@ export function useUssd({ phoneNumber, accessKey }: { phoneNumber: string; acces
     // The caller hung up while this was on its way: keep the payment link, drop the screen.
     if (session.current !== current) return;
     // Never echo a PIN into the log: mask replies to screens that asked for one.
-    const secret = /\bPIN\b/.test(screen?.message ?? "") && text !== "";
+    const secret = asksForPin(screen?.message ?? "") && text !== "";
     setScreen(next);
     setLog((l) => [{ id: ++logId.current, input: text, screen: next, secret }, ...l].slice(0, 30));
     setBusy(false);

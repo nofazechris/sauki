@@ -1,5 +1,8 @@
+import type { PinPolicyError } from "@/server/auth/pin-policy";
+import type { WaitingSummary } from "@/server/payments/waiting-payments";
+import { formatAmount, lines } from "@/server/ussd/text";
 import { attemptsNotice, end, goto, lockedMessage, menu, MSG } from "@/server/ussd/flows/common";
-import type { StateHandler } from "@/server/ussd/types";
+import type { FlowContext, StateHandler } from "@/server/ussd/types";
 
 /**
  * Welcome, registration and login (PRD §6). The phone number always comes from the
@@ -15,14 +18,29 @@ export const REGISTERED_OK = "Your account has been created successfully. Your S
 const REGISTERED_PENDING =
   "Your account has been created. Your Stellar wallet is being set up. Dial again in a minute to log in.";
 
-function pinRule(policy: { minLength: number; maxLength: number }): string {
+export function pinRule(policy: { minLength: number; maxLength: number }): string {
   return policy.minLength === policy.maxLength
     ? `${policy.minLength} digit`
     : `${policy.minLength}-${policy.maxLength} digit`;
 }
 
+export function pinProblem(error: PinPolicyError, policy: { minLength: number; maxLength: number }): string {
+  return error === "pin_too_weak" ? "That PIN is too easy to guess." : `PIN must be ${pinRule(policy)}s.`;
+}
+
+async function waitingFor(ctx: FlowContext): Promise<WaitingSummary | null> {
+  return (await ctx.deps.waiting?.summaryFor(ctx.phone.e164)) ?? null;
+}
+
+export function moneyText(w: WaitingSummary): string {
+  return w.only ? `${formatAmount(w.only.amount)} ${w.only.assetCode}` : `${w.count} payments`;
+}
+
 export const onboardingStates: Record<string, StateHandler> = {
-  START: menu("none", "Welcome to Sauki", [
+  START: menu("none", async (ctx) => {
+    const w = await waitingFor(ctx);
+    return lines("Welcome to Sauki", w && `${moneyText(w)} waiting for you!`);
+  }, [
     {
       label: "Create account",
       select: async (ctx) =>
@@ -49,13 +67,7 @@ export const onboardingStates: Record<string, StateHandler> = {
     prompt: (ctx) => `Create a ${pinRule(ctx.deps.pinPolicy)} PIN.\nNever share your PIN with anyone.`,
     onInput: async (ctx, input) => {
       const created = await ctx.deps.pins.createPinHash(input);
-      if (!created.ok) {
-        const notice =
-          created.error === "pin_too_weak"
-            ? "That PIN is too easy to guess."
-            : `PIN must be ${pinRule(ctx.deps.pinPolicy)}s.`;
-        return goto("REG_PIN", { notice });
-      }
+      if (!created.ok) return goto("REG_PIN", { notice: pinProblem(created.error, ctx.deps.pinPolicy) });
       // Only the Argon2id hash is kept between screens, never the PIN itself.
       return goto("REG_PIN_CONFIRM", { data: { pendingPinHash: created.pinHash } });
     },
@@ -70,13 +82,15 @@ export const onboardingStates: Record<string, StateHandler> = {
       if (!(await ctx.deps.pins.confirmsHash(pinHash, input))) {
         return goto("REG_PIN", { clear: true, notice: "PINs did not match. Try again." });
       }
+      const waiting = await waitingFor(ctx);
       const result = await ctx.deps.registration.register({ phoneNumber: ctx.phone.e164, pinHash });
       if (!result.ok) {
         if (result.error === "already_registered") return end("This number already has an account. Dial again and choose 2 to log in.");
         if (result.error === "not_invited") return end(NOT_INVITED);
         return end("Sorry, we could not create your account. Please try again later.");
       }
-      return end(result.wallet.status === "active" ? REGISTERED_OK : REGISTERED_PENDING);
+      if (result.wallet.status !== "active") return end(REGISTERED_PENDING);
+      return end(waiting ? `${REGISTERED_OK} ${moneyText(waiting)} on the way: dial again in a few seconds.` : REGISTERED_OK);
     },
   },
 
