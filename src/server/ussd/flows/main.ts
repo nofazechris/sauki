@@ -182,7 +182,9 @@ export const mainStates: Record<string, StateHandler> = {
           return end(lockedMessage(r.lockedUntil));
         case "same_pin":
           return goto("CHANGE_PIN", { clear: true, notice: "That is already your PIN. Choose a different one." });
-        default:
+        case "not_registered":
+        case "session_expired":
+        case "account_unavailable":
           return end("Your session has expired. Please dial again. Your PIN was not changed.");
       }
     },

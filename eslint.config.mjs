@@ -23,6 +23,17 @@ const config = [
   },
   ...nextCoreWebVitals,
   ...nextTypescript,
+  // A forgotten `await` or an unhandled case can lose track of a payment, so both are errors.
+  {
+    files: ["src/**/*.ts", "src/**/*.tsx", "scripts/**/*.ts", "tests/**/*.ts"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: {
+      "@typescript-eslint/await-thenable": "error",
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: { attributes: false } }],
+      "@typescript-eslint/switch-exhaustiveness-check": "error",
+    },
+  },
   // Key material and PIN proofs are reachable only from the modules that own them.
   {
     files: ["src/**/*.ts", "src/**/*.tsx"],

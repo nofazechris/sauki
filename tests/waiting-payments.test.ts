@@ -142,6 +142,15 @@ describe("sending to a number that is not on Sauki yet", () => {
     expect(await dial(A, "2", PIN, "2", "1", NEW, "2")).toContain("Enter the recipient's phone number");
   });
 
+  it("is for Nigerian numbers only: other countries are refused and nothing is set aside", async () => {
+    for (const foreign of ["+233241234567", "+254712345678", "+447911123456", "00233241234567"]) {
+      expect(await dial(A, "2", PIN, "2", "1", foreign)).toContain("Numbers from that country are not supported.");
+    }
+    expect(gateway.claimables.size).toBe(0);
+    expect(await db.select().from(waitingPayments)).toEqual([]);
+    expect(await balance(A)).toContain("USDC: 50.00");
+  });
+
   it("holds the money on Stellar, then delivers it when the owner joins", async () => {
     expect(await send("10")).toMatch(
       /^Sent\. The money is waiting\.\n10\.00 USDC to \+234 \*\*\* \*\*\* 9876\nAsk them to join within 7 days\.\nRef: [0-9a-f]{64}$/,

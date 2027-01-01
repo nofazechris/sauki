@@ -25,6 +25,7 @@ export async function startBackgroundJobs(): Promise<void> {
   const seconds = services.config.jobs.pollSeconds;
   if (seconds === 0) return;
 
+  const runIn = (ms: number) => setTimeout(() => void run(), ms).unref();
   const run = async () => {
     try {
       const deposits = await services.deposits.syncAll();
@@ -34,8 +35,8 @@ export async function startBackgroundJobs(): Promise<void> {
     } catch (err) {
       console.warn(`[jobs] run failed: ${err instanceof Error ? err.name : "error"}`);
     } finally {
-      setTimeout(run, seconds * 1000).unref();
+      runIn(seconds * 1000);
     }
   };
-  setTimeout(run, 2000).unref();
+  runIn(2000);
 }

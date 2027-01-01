@@ -240,7 +240,9 @@ export const sendStates: Record<string, StateHandler> = {
             return goto("SEND_PIN", { notice: attemptsNotice(pin.attemptsRemaining) });
           case "locked":
             return end(lockedMessage(pin.lockedUntil));
-          default:
+          case "not_registered":
+          case "session_expired":
+          case "account_unavailable":
             return end("Your session has expired. Please dial again. No money was moved.");
         }
       }
